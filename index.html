@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
-<head>
+<html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PyIDE</title>
@@ -326,7 +325,47 @@
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
         </div>
       </div>
-      <div id="sidebar-tree"></div>
+      <div id="sidebar-tree"><div class="folder-group"><div class="folder-header">
+          <span class="folder-label">
+            <span class="folder-icon">▼</span> 📁 DemoFunctions
+          </span>
+          <div class="item-actions">
+            <button class="action-btn" title="Rename folder">✏️</button>
+            <button class="action-btn" title="Add file">+ File</button>
+          </div>
+        </div><ul class="file-list "><li class="file-item">
+            <span class="file-label">📄 main.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 math_utils.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li></ul></div><div class="folder-group"><div class="folder-header">
+          <span class="folder-label">
+            <span class="folder-icon">▼</span> 📁 DemoFileIO
+          </span>
+          <div class="item-actions">
+            <button class="action-btn" title="Rename folder">✏️</button>
+            <button class="action-btn" title="Add file">+ File</button>
+          </div>
+        </div><ul class="file-list "><li class="file-item active">
+            <span class="file-label">📄 main.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 file.txt</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li></ul></div></div>
     </div>
 
     <!-- Context Menu -->
@@ -337,7 +376,7 @@
 
     <!-- Editor Section -->
     <div class="editor-section">
-      <div id="editor-header" class="section-header">Editor — CalculatorApp / math_utils.py</div>
+      <div id="editor-header" class="section-header">Editor — DemoFileIO / main.py</div>
       <textarea id="code-editor" style="display: none;"></textarea>
     </div>
 
@@ -351,13 +390,13 @@
   <!-- Multi-Project Folder Structure -->
   <script id="embedded-projects" type="application/json">
 {
-  "CalculatorApp": {
-    "main.py": "# Calculator App Entry Point\nname = input(\"Enter your name: \")\nprint(f\"Hello, {name}!\")\n\nimport math_utils\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)",
+  "DemoFunctions": {
+    "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)",
     "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n"
   },
-  "PrimeChecker": {
-    "main.py": "# Prime Checker App\nimport helpers\n\nval = input(\"Enter a number to check: \")\nif val.isdigit():\n    n = int(val)\n    res = \"Prime\" if helpers.is_prime(n) else \"Not prime\"\n    print(n, \"is\", res)\n",
-    "helpers.py": "# Helper Functions\n\ndef is_prime(n):\n    if n <= 1:\n        return False\n    for i in range(2, int(n**0.5) + 1):\n        if n % i == 0:\n            return False\n    return True\n"
+  "DemoFileIO": {
+    "main.py": "# Read from file\nf = open(\"file.txt\", \"r\") # read mode\nall_data = f.read()\n\nprint(all_data)\nf.close()\n\n\n\nnew = input(\"What else?\")\nf = open(\"file.txt\", \"a\") # append mode\nf.write(\"\\n\" + new)\n\nf.close()",
+    "file.txt": "potato"
   }
 }
 </script>
@@ -366,8 +405,8 @@
     let pyodide;
     let projects = {};
     let collapsedFolders = {}; // Tracks collapsed state per folder
-    let activeProject = "CalculatorApp";
-    let activeFile = "main.py";
+    let activeProject = "";
+    let activeFile = "";
 
     // Initialize CodeMirror Editor
     const editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
@@ -889,5 +928,5 @@
     initPyodide();
   </script>
 
-</body>
-</html>
+
+</body></html>
