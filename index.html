@@ -345,6 +345,12 @@
               <button class="action-btn" title="Rename file">✏️</button>
               <button class="action-btn delete-btn" title="Delete file">🗑️</button>
             </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 README.txt</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
           </li></ul></div><div class="folder-group"><div class="folder-header">
           <span class="folder-label">
             <span class="folder-icon">▼</span> 📁 DemoFileIO
@@ -353,13 +359,13 @@
             <button class="action-btn" title="Rename folder">✏️</button>
             <button class="action-btn" title="Add file">+ File</button>
           </div>
-        </div><ul class="file-list "><li class="file-item active">
+        </div><ul class="file-list "><li class="file-item">
             <span class="file-label">📄 main.py</span>
             <div class="item-actions">
               <button class="action-btn" title="Rename file">✏️</button>
               <button class="action-btn delete-btn" title="Delete file">🗑️</button>
             </div>
-          </li><li class="file-item">
+          </li><li class="file-item active">
             <span class="file-label">📄 file.txt</span>
             <div class="item-actions">
               <button class="action-btn" title="Rename file">✏️</button>
@@ -376,7 +382,7 @@
 
     <!-- Editor Section -->
     <div class="editor-section">
-      <div id="editor-header" class="section-header">Editor — DemoFileIO / main.py</div>
+      <div id="editor-header" class="section-header">Editor — DemoFileIO / file.txt</div>
       <textarea id="code-editor" style="display: none;"></textarea>
     </div>
 
@@ -392,7 +398,8 @@
 {
   "DemoFunctions": {
     "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)",
-    "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n"
+    "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n",
+    "README.txt": "To save your work, click Save IDE State (.html) in the top right. \n\nThis will download an updated .html file containing \nyour latest code and project structure. \n\nOpen this new file next time you resume working, \nand repeat the process whenever you save."
   },
   "DemoFileIO": {
     "main.py": "# Read from file\nf = open(\"file.txt\", \"r\") # read mode\nall_data = f.read()\n\nprint(all_data)\nf.close()\n\n\n# Write to file\ntemp = input(\"What else?\")\nf = open(\"file.txt\", \"a\") # append mode\nf.write(\"\\n\" + temp)\n\nf.close()",
@@ -403,10 +410,18 @@
 
   <script>
     let pyodide;
+    let isPyodideReady = false;
     let projects = {};
     let collapsedFolders = {}; // Tracks collapsed state per folder
     let activeProject = "";
     let activeFile = "";
+
+    // Helper to evaluate and update run button state
+    function updateRunButtonState() {
+      const runBtn = document.getElementById("run-btn");
+      const isPythonFile = activeFile.toLowerCase().endsWith(".py");
+      runBtn.disabled = !(isPyodideReady && isPythonFile);
+    }
 
     // Initialize CodeMirror Editor
     const editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
@@ -422,9 +437,17 @@
     try {
       const container = document.getElementById("embedded-projects");
       projects = JSON.parse(container.textContent);
+      
+      const firstProj = Object.keys(projects)[0];
+      if (firstProj) {
+        activeProject = firstProj;
+        activeFile = Object.keys(projects[firstProj])[0] || "";
+      }
     } catch (err) {
       console.error("Failed to parse embedded project structure", err);
       projects = { "DefaultProject": { "main.py": "print('Hello World')" } };
+      activeProject = "DefaultProject";
+      activeFile = "main.py";
     }
 
     // Create a new folder (project)
@@ -454,6 +477,7 @@
       editor.setValue(projects[activeProject][activeFile]);
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     // Create a new file in a specific or active folder
@@ -522,6 +546,7 @@
 
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     // Rename File Function
@@ -555,6 +580,7 @@
 
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     // Delete Folder Function
@@ -577,6 +603,7 @@
 
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     // Delete File Function
@@ -598,6 +625,7 @@
 
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     // Context Menu Trigger & Handlers
@@ -728,6 +756,7 @@
     }
     renderSidebar();
     updateHeader();
+    updateRunButtonState();
 
     // Sync editor updates directly to active project file object
     editor.on("change", () => {
@@ -742,7 +771,6 @@
 
     // Switch active file across any folder
     function switchFile(projectName, fileName) {
-      // Save current editor state
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
       }
@@ -753,56 +781,48 @@
       editor.setValue(projects[activeProject][activeFile] || "");
       renderSidebar();
       updateHeader();
+      updateRunButtonState();
     }
 
     async function initPyodide() {
       try {
-        // 1. Set up JS-side window callback to bridge the prompt
         window.customPyInput = (promptText) => {
           const message = promptText || "Input requested by Python script:";
           const result = prompt(message);
-          if (result !== null) {
-            // Removed appendOutput line to prevent duplicating typed input in console
-            return result;
-          }
-          return ""; // Return empty string on Cancel
+          return result !== null ? result : "";
         };
-    
+        
         pyodide = await loadPyodide({
           stdout: (text) => appendOutput(text + "\n"),
           stderr: (text) => appendOutput(`Error: ${text}\n`),
-          
           stdin: () => prompt("Input requested by Python script:") || ""
         });
-    
-        // 2. Patch Python's built-in input() without printing the prompt to stdout
+        
         await pyodide.runPythonAsync(`
           import builtins
           import js
-    
+          
           def custom_input(prompt_msg=""):
               return js.customPyInput(str(prompt_msg))
-    
+          
           builtins.input = custom_input
         `);
-    
-        // 3. Load micropip package manager
+        
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
-    
-        // 4. Install requests and pyodide-http
+        
         document.getElementById("status").innerText = "Installing network packages...";
         await micropip.install(['requests', 'pyodide-http']);
-    
-        // 5. Patch requests to use WebAssembly fetch
+        
         await pyodide.runPythonAsync(`
           import pyodide_http
           pyodide_http.patch_all()
         `);
-    
+        
+        isPyodideReady = true;
         document.getElementById("status").innerText = "Python Ready";
         document.getElementById("status").style.color = "#50fa7b";
-        document.getElementById("run-btn").disabled = false;
+        updateRunButtonState();
       } catch (err) {
         console.error(err);
         document.getElementById("status").innerText = "Failed to load Python engine.";
@@ -810,87 +830,87 @@
       }
     }
 
-
-
-      
     function appendOutput(text) {
       const outputDiv = document.getElementById("output");
       outputDiv.textContent += text;
       outputDiv.scrollTop = outputDiv.scrollHeight;
     }
-
-
-    // Run active file and sync folder modules into Pyodide VFS
+    
+      
     async function runCode() {
       const outputDiv = document.getElementById("output");
       outputDiv.textContent = "";
-    
-      // Ensure active editor state is updated before run
+      
+      // Sync editor buffer to JS object
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
       }
-    
+      
       try {
-        // 1. Write all current files in active project folder into Pyodide VFS
+        // 1. CLEANUP: Remove files left behind from previous project runs in Pyodide VFS
+        const existingFSFiles = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
+        for (const filename of existingFSFiles) {
+          try {
+            const stat = pyodide.FS.stat(filename);
+            if (pyodide.FS.isFile(stat.mode) && !pyodide.FS.isDir(stat.mode)) {
+              pyodide.FS.unlink(filename);
+            }
+          } catch (e) {
+            // Skip un-unlinkable system entries
+          }
+        }
+    
+        // 2. WRITE: Write ONLY current project's files into Pyodide VFS
         const activeFolderFiles = projects[activeProject];
         for (const [filename, content] of Object.entries(activeFolderFiles)) {
           pyodide.FS.writeFile(filename, content);
         }
-    
-        // 2. Execute active Python file
+        
+        // 3. EXECUTE: Run active Python file
         await pyodide.runPythonAsync(projects[activeProject][activeFile]);
-    
-        // 3. SYNC BACK: Read files back from Pyodide VFS to catch any new or edited files
+        
+        // 4. SYNC BACK: Read back only what exists now
         const filesInPyodide = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of filesInPyodide) {
           try {
             const stat = pyodide.FS.stat(filename);
-            // Only read standard files (skip directories)
-            if (pyodide.FS.isFile(stat.mode)) {
+            if (pyodide.FS.isFile(stat.mode) && !pyodide.FS.isDir(stat.mode)) {
               const content = pyodide.FS.readFile(filename, { encoding: 'utf8' });
               projects[activeProject][filename] = content;
             }
           } catch (err) {
-            // Skip special runtime paths or unreadable objects
+            // Skip unreadable runtime entries
           }
         }
-    
-        // 4. Refresh sidebar in case Python created new files (e.g. open("data.txt", "w"))
+        
+        // 5. REFRESH UI
         renderSidebar();
-    
+        
       } catch (err) {
         appendOutput(`\nRuntime Error:\n${err.message}`);
       }
     }
 
-
-
       
-
     // Dated Self-Saving Function
     function saveSelfHTML() {
-      // 1. Commit active editor content
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
       }
 
-      // 2. Clone full document DOM
       const docClone = document.documentElement.cloneNode(true);
 
-      // 3. Clean CodeMirror runtime instances inside clone
       const cmWrapper = docClone.querySelector(".CodeMirror");
       if (cmWrapper) cmWrapper.remove();
 
       const textarea = docClone.querySelector("#code-editor");
       if (textarea) textarea.value = "";
 
-      // 4. Update embedded projects JSON script block
       const embeddedScript = docClone.querySelector("#embedded-projects");
       if (embeddedScript) {
         embeddedScript.textContent = "\n" + JSON.stringify(projects, null, 2) + "\n";
       }
 
-      // 5. Reset interface elements
       const outputDiv = docClone.querySelector("#output");
       if (outputDiv) outputDiv.textContent = "Initialize code and press Run...";
 
@@ -903,14 +923,12 @@
       const runBtn = docClone.querySelector("#run-btn");
       if (runBtn) runBtn.disabled = true;
 
-      // 6. Generate YYMMDD Date Stamp
       const now = new Date();
       const yy = String(now.getFullYear()).slice(-2);
       const mm = String(now.getMonth() + 1).padStart(2, '0');
       const dd = String(now.getDate()).padStart(2, '0');
       const dateString = `${yy}${mm}${dd}`;
 
-      // 7. Trigger HTML File Download
       const filename = `python_ide_${dateString}.html`;
       const updatedHTML = "<!DOCTYPE html>\n" + docClone.outerHTML;
       const blob = new Blob([updatedHTML], { type: "text/html" });
@@ -924,9 +942,7 @@
       URL.revokeObjectURL(a.href);
     }
 
-    // Start loading Pyodide on page load
     initPyodide();
   </script>
-
 
 </body></html>
