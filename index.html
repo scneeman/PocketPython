@@ -359,13 +359,13 @@
             <button class="action-btn" title="Rename folder">✏️</button>
             <button class="action-btn" title="Add file">+ File</button>
           </div>
-        </div><ul class="file-list "><li class="file-item">
+        </div><ul class="file-list "><li class="file-item active">
             <span class="file-label">📄 main.py</span>
             <div class="item-actions">
               <button class="action-btn" title="Rename file">✏️</button>
               <button class="action-btn delete-btn" title="Delete file">🗑️</button>
             </div>
-          </li><li class="file-item active">
+          </li><li class="file-item">
             <span class="file-label">📄 file.txt</span>
             <div class="item-actions">
               <button class="action-btn" title="Rename file">✏️</button>
@@ -382,7 +382,7 @@
 
     <!-- Editor Section -->
     <div class="editor-section">
-      <div id="editor-header" class="section-header">Editor — DemoFileIO / file.txt</div>
+      <div id="editor-header" class="section-header">Editor — DemoFileIO / main.py</div>
       <textarea id="code-editor" style="display: none;"></textarea>
     </div>
 
@@ -393,16 +393,25 @@
     </div>
   </div>
 
+  <!-- Custom Input Dialog Modal -->
+  <div id="input-modal" style="display: none; position: fixed; inset: 0px; background: rgba(0, 0, 0, 0.7); align-items: center; justify-content: center; z-index: 9999;">
+    <div style="background: #282a36; border: 1px solid #6272a4; padding: 18px; border-radius: 8px; width: 320px; display: flex; flex-direction: column; gap: 10px;">
+      <label id="input-modal-prompt" style="font-family: monospace; color: #f8f8f2; font-size: 14px;">Enter something to add: </label>
+      <input type="text" id="input-modal-field" style="background: #191a21; color: #f8f8f2; border: 1px solid #6272a4; padding: 8px; border-radius: 4px; font-family: monospace; font-size: 14px;">
+      <button id="input-modal-submit" style="background: #50fa7b; color: #282a36; font-weight: bold; padding: 6px; border: none; border-radius: 4px; cursor: pointer;">Submit</button>
+    </div>
+  </div>
+
   <!-- Multi-Project Folder Structure -->
   <script id="embedded-projects" type="application/json">
 {
   "DemoFunctions": {
-    "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)",
+    "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)\n\n",
     "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n",
     "README.txt": "To save your work, click Save IDE State (.html) in the top right. \n\nThis will download an updated .html file containing \nyour latest code and project structure. \n\nOpen this new file next time you resume working, \nand repeat the process whenever you save."
   },
   "DemoFileIO": {
-    "main.py": "# Read from file\nf = open(\"file.txt\", \"r\") # read mode\nall_data = f.read()\n\nprint(all_data)\nf.close()\n\n\n# Write to file\ntemp = input(\"What else?\")\nf = open(\"file.txt\", \"a\") # append mode\nf.write(\"\\n\" + temp)\n\nf.close()",
+    "main.py": "# Read from file\nf = open(\"file.txt\", \"r\")\nall_data = f.read()\nprint(\"Current file contents:\\n\", all_data)\nf.close()\n\n# Write to file with input\ntemp = input(\"Enter something to add: \")\nf = open(\"file.txt\", \"a\")\nf.write(\"\\n\"+temp)\nf.close()\nprint(\"\\nSuccessfully wrote to file.txt!\")",
     "file.txt": "potato"
   }
 }
@@ -412,18 +421,16 @@
     let pyodide;
     let isPyodideReady = false;
     let projects = {};
-    let collapsedFolders = {}; // Tracks collapsed state per folder
+    let collapsedFolders = {}; 
     let activeProject = "";
     let activeFile = "";
 
-    // Helper to evaluate and update run button state
     function updateRunButtonState() {
       const runBtn = document.getElementById("run-btn");
       const isPythonFile = activeFile.toLowerCase().endsWith(".py");
       runBtn.disabled = !(isPyodideReady && isPythonFile);
     }
 
-    // Initialize CodeMirror Editor
     const editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
       mode: "python",
       theme: "dracula",
@@ -433,7 +440,6 @@
       indentWithTabs: false
     });
 
-    // Read embedded project folder tree on launch
     try {
       const container = document.getElementById("embedded-projects");
       projects = JSON.parse(container.textContent);
@@ -450,7 +456,6 @@
       activeFile = "main.py";
     }
 
-    // Create a new folder (project)
     function createNewFolder() {
       const folderName = prompt("Enter new folder/project name:");
       if (!folderName) return;
@@ -466,7 +471,6 @@
         return;
       }
 
-      // Initialize folder with default main.py file
       projects[cleanName] = {
         "main.py": `# Main script for ${cleanName}\nprint("Hello from ${cleanName}!")\n`
       };
@@ -480,7 +484,6 @@
       updateRunButtonState();
     }
 
-    // Create a new file in a specific or active folder
     function createNewFile(targetProject = activeProject) {
       if (!projects[targetProject]) {
         alert("Please select or create a folder first.");
@@ -500,17 +503,11 @@
         return;
       }
 
-      // Add empty file
       projects[targetProject][fileName] = "# New python script\n";
-
-      // Ensure target folder is expanded
       collapsedFolders[targetProject] = false;
-
-      // Switch view to new file
       switchFile(targetProject, fileName);
     }
 
-    // Rename Folder Function
     function renameFolder(oldName) {
       const newName = prompt(`Rename folder '${oldName}' to:`, oldName);
       if (!newName || newName.trim() === oldName) return;
@@ -526,20 +523,16 @@
         return;
       }
 
-      // Save active editor state before object modification
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
       }
 
-      // Transfer project key in projects object
       projects[cleanName] = projects[oldName];
       delete projects[oldName];
 
-      // Update collapse states mapping
       collapsedFolders[cleanName] = collapsedFolders[oldName];
       delete collapsedFolders[oldName];
 
-      // Re-point active reference if necessary
       if (activeProject === oldName) {
         activeProject = cleanName;
       }
@@ -549,7 +542,6 @@
       updateRunButtonState();
     }
 
-    // Rename File Function
     function renameFile(projectName, oldFileName) {
       let newFileName = prompt(`Rename '${oldFileName}' to:`, oldFileName);
       if (!newFileName || newFileName.trim() === oldFileName) return;
@@ -564,16 +556,13 @@
         return;
       }
 
-      // Save active editor state before modification
       if (projectName === activeProject && oldFileName === activeFile) {
         projects[activeProject][activeFile] = editor.getValue();
       }
 
-      // Transfer content
       projects[projectName][newFileName] = projects[projectName][oldFileName];
       delete projects[projectName][oldFileName];
 
-      // Re-point active reference if needed
       if (projectName === activeProject && activeFile === oldFileName) {
         activeFile = newFileName;
       }
@@ -583,7 +572,6 @@
       updateRunButtonState();
     }
 
-    // Delete Folder Function
     function deleteFolder(projName) {
       if (!confirm(`Are you sure you want to delete folder '${projName}' and all its files?`)) return;
 
@@ -606,7 +594,6 @@
       updateRunButtonState();
     }
 
-    // Delete File Function
     function deleteFile(projectName, fileName) {
       if (!confirm(`Are you sure you want to delete '${fileName}'?`)) return;
 
@@ -628,7 +615,6 @@
       updateRunButtonState();
     }
 
-    // Context Menu Trigger & Handlers
     function showContextMenu(e, type, projName, fileName = null) {
       e.preventDefault();
       e.stopPropagation();
@@ -654,13 +640,11 @@
       document.getElementById("context-menu").style.display = "none";
     }
 
-    // Toggle folder collapse state
     function toggleFolder(projName) {
       collapsedFolders[projName] = !collapsedFolders[projName];
       renderSidebar();
     }
 
-    // Build sidebar tree dynamically with collapsible support
     function renderSidebar() {
       const treeContainer = document.getElementById("sidebar-tree");
       treeContainer.innerHTML = "";
@@ -688,7 +672,6 @@
         folderHeader.onclick = () => toggleFolder(projName);
         folderHeader.oncontextmenu = (e) => showContextMenu(e, "folder", projName);
 
-        // Quick action listeners
         const actionsDiv = folderHeader.querySelector(".item-actions");
         const [renameBtn, addBtn] = actionsDiv.querySelectorAll(".action-btn");
         
@@ -750,7 +733,6 @@
       }
     }
 
-    // Set initial active file content
     if (projects[activeProject] && projects[activeProject][activeFile]) {
       editor.setValue(projects[activeProject][activeFile]);
     }
@@ -758,7 +740,6 @@
     updateHeader();
     updateRunButtonState();
 
-    // Sync editor updates directly to active project file object
     editor.on("change", () => {
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
@@ -769,7 +750,6 @@
       document.getElementById("editor-header").textContent = `Editor — ${activeProject} / ${activeFile}`;
     }
 
-    // Switch active file across any folder
     function switchFile(projectName, fileName) {
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
@@ -786,24 +766,49 @@
 
     async function initPyodide() {
       try {
-        window.customPyInput = (promptText) => {
-          const message = promptText || "Input requested by Python script:";
-          const result = prompt(message);
-          return result !== null ? result : "";
+        window.customPyInputAsync = (promptText) => {
+          return new Promise((resolve) => {
+            const modal = document.getElementById("input-modal");
+            const label = document.getElementById("input-modal-prompt");
+            const inputField = document.getElementById("input-modal-field");
+            const submitBtn = document.getElementById("input-modal-submit");
+            
+            label.textContent = promptText || "Input requested:";
+            inputField.value = "";
+            modal.style.display = "flex";
+            
+            setTimeout(() => inputField.focus(), 50);
+            
+            const handleSubmit = () => {
+              const value = inputField.value;
+              modal.style.display = "none";
+              submitBtn.removeEventListener("click", handleSubmit);
+              inputField.removeEventListener("keydown", handleKeyDown);
+              resolve(value);
+            };
+            
+            const handleKeyDown = (e) => {
+              if (e.key === "Enter") handleSubmit();
+            };
+            
+            submitBtn.addEventListener("click", handleSubmit);
+            inputField.addEventListener("keydown", handleKeyDown);
+          });
         };
         
         pyodide = await loadPyodide({
           stdout: (text) => appendOutput(text + "\n"),
           stderr: (text) => appendOutput(`Error: ${text}\n`),
-          stdin: () => prompt("Input requested by Python script:") || ""
         });
         
         await pyodide.runPythonAsync(`
           import builtins
           import js
+          import sys
           
-          def custom_input(prompt_msg=""):
-              return js.customPyInput(str(prompt_msg))
+          async def custom_input(prompt_msg=""):
+              sys.stdout.flush()
+              return await js.customPyInputAsync(str(prompt_msg))
           
           builtins.input = custom_input
         `);
@@ -835,19 +840,19 @@
       outputDiv.textContent += text;
       outputDiv.scrollTop = outputDiv.scrollHeight;
     }
+
+
     
-      
     async function runCode() {
       const outputDiv = document.getElementById("output");
       outputDiv.textContent = "";
       
-      // Sync editor buffer to JS object
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
       }
       
       try {
-        // 1. CLEANUP: Remove files left behind from previous project runs in Pyodide VFS
+        // Sync current workspace files to Pyodide Virtual File System
         const existingFSFiles = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of existingFSFiles) {
           try {
@@ -855,21 +860,59 @@
             if (pyodide.FS.isFile(stat.mode) && !pyodide.FS.isDir(stat.mode)) {
               pyodide.FS.unlink(filename);
             }
-          } catch (e) {
-            // Skip un-unlinkable system entries
-          }
+          } catch (e) {}
         }
-    
-        // 2. WRITE: Write ONLY current project's files into Pyodide VFS
+        
         const activeFolderFiles = projects[activeProject];
         for (const [filename, content] of Object.entries(activeFolderFiles)) {
           pyodide.FS.writeFile(filename, content);
         }
         
-        // 3. EXECUTE: Run active Python file
-        await pyodide.runPythonAsync(projects[activeProject][activeFile]);
+        // Parse user code, convert top-level input() into await input(), and execute inside an async context
+        const userCode = projects[activeProject][activeFile];
+        const wrappedCode = `
+    import ast
+    import sys
+    import builtins
+    
+    code_str = ${JSON.stringify(userCode)}
+    
+    class InputAwaitTransformer(ast.NodeTransformer):
+        def visit_Call(self, node):
+            self.generic_visit(node)
+            if isinstance(node.func, ast.Name) and node.func.id == 'input':
+                return ast.Await(value=node)
+            return node
+    
+    # 1. Parse code into initial AST
+    parsed_ast = ast.parse(code_str, filename="${activeFile}")
+    
+    # 2. Wrap body inside an async function BEFORE transforming
+    async_func = ast.AsyncFunctionDef(
+        name="_user_async_main",
+        args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
+        body=parsed_ast.body,
+        decorator_list=[],
+        returns=None
+    )
+    
+    # 3. Transform input calls inside the valid async function
+    transformer = InputAwaitTransformer()
+    transformed_func = transformer.visit(async_func)
+    
+    # 4. Wrap transformed function into executable module AST
+    mod = ast.Module(body=[transformed_func], type_ignores=[])
+    ast.fix_missing_locations(mod)
+    
+    # 5. Execute module and await async entry
+    globs = {"__name__": "__main__"}
+    exec(compile(mod, filename="${activeFile}", mode="exec"), globs)
+    await globs["_user_async_main"]()
+    `;
+    
+        await pyodide.runPythonAsync(wrappedCode);
         
-        // 4. SYNC BACK: Read back only what exists now
+        // Sync modified files back to local state
         const filesInPyodide = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of filesInPyodide) {
           try {
@@ -878,12 +921,9 @@
               const content = pyodide.FS.readFile(filename, { encoding: 'utf8' });
               projects[activeProject][filename] = content;
             }
-          } catch (err) {
-            // Skip unreadable runtime entries
-          }
+          } catch (err) {}
         }
         
-        // 5. REFRESH UI
         renderSidebar();
         
       } catch (err) {
@@ -892,7 +932,6 @@
     }
 
       
-    // Dated Self-Saving Function
     function saveSelfHTML() {
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
