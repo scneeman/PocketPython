@@ -35,6 +35,22 @@
       border-radius: 8px;
     }
 
+    .title-container {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .title-container h2 {
+      line-height: 1;
+    }
+
+    .credit-text {
+      font-size: 0.72rem;
+      color: #6272a4;
+      font-style: italic;
+    }
+
     .status {
       font-size: 0.9rem;
       color: #f1fa8c;
@@ -68,19 +84,37 @@
     .main-container {
       display: flex;
       flex: 1;
-      gap: 12px;
+      gap: 0; /* Gaps removed so splitters touch pane edges smoothly */
       min-height: 0;
+      user-select: none;
+    }
+
+    /* Resizer Bars */
+    .resizer {
+      width: 8px;
+      cursor: col-resize;
+      background: transparent;
+      transition: background 0.2s;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .resizer:hover, .resizer.dragging {
+      background: #6272a4;
     }
 
     /* Sidebar Folder & File Tree UI */
     .sidebar-section {
       width: 260px;
+      min-width: 150px;
+      max-width: 500px;
       display: flex;
       flex-direction: column;
       background: #282a36;
       border-radius: 8px;
       overflow: hidden;
       position: relative;
+      flex-shrink: 0;
     }
 
     .explorer-header {
@@ -270,6 +304,7 @@
 
     .editor-section, .output-section {
       flex: 1;
+      min-width: 150px;
       display: flex;
       flex-direction: column;
       background: #282a36;
@@ -307,7 +342,10 @@
 <body onclick="hideContextMenu()">
 
   <header>
-    <h2>Python IDE</h2>
+    <div class="title-container">
+      <h2>Python IDE</h2>
+      <span class="credit-text">Created with Google Gemini</span>
+    </div>
     <span id="status" class="status" style="color: rgb(241, 250, 140);">Loading Python Runtime...</span>
     <div class="toolbar">
       <button id="run-btn" onclick="runCode()" disabled="">▶ Run Code</button>
@@ -317,7 +355,7 @@
 
   <div class="main-container">
     <!-- Project Folder Sidebar -->
-    <div class="sidebar-section">
+    <div class="sidebar-section" id="sidebar-pane">
       <div class="explorer-header">
         <span class="explorer-title">Explorer</span>
         <div class="explorer-actions">
@@ -325,54 +363,11 @@
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
         </div>
       </div>
-      <div id="sidebar-tree"><div class="folder-group"><div class="folder-header">
-          <span class="folder-label">
-            <span class="folder-icon">▼</span> 📁 DemoFunctions
-          </span>
-          <div class="item-actions">
-            <button class="action-btn" title="Rename folder">✏️</button>
-            <button class="action-btn" title="Add file">+ File</button>
-          </div>
-        </div><ul class="file-list "><li class="file-item">
-            <span class="file-label">📄 main.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 math_utils.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 README.txt</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li></ul></div><div class="folder-group"><div class="folder-header">
-          <span class="folder-label">
-            <span class="folder-icon">▼</span> 📁 DemoFileIO
-          </span>
-          <div class="item-actions">
-            <button class="action-btn" title="Rename folder">✏️</button>
-            <button class="action-btn" title="Add file">+ File</button>
-          </div>
-        </div><ul class="file-list "><li class="file-item active">
-            <span class="file-label">📄 main.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 file.txt</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li></ul></div></div>
+      <div id="sidebar-tree"></div>
     </div>
+
+    <!-- Resizer 1 (Between Sidebar & Editor) -->
+    <div class="resizer" id="resizer-1"></div>
 
     <!-- Context Menu -->
     <div id="context-menu" class="context-menu" style="display: none;">
@@ -381,13 +376,16 @@
     </div>
 
     <!-- Editor Section -->
-    <div class="editor-section">
+    <div class="editor-section" id="editor-pane">
       <div id="editor-header" class="section-header">Editor — DemoFileIO / main.py</div>
       <textarea id="code-editor" style="display: none;"></textarea>
     </div>
 
+    <!-- Resizer 2 (Between Editor & Console) -->
+    <div class="resizer" id="resizer-2"></div>
+
     <!-- Console Section -->
-    <div class="output-section">
+    <div class="output-section" id="output-pane">
       <div class="section-header">Console Output</div>
       <div id="output">Initialize code and press Run...</div>
     </div>
@@ -439,6 +437,72 @@
       tabSize: 4,
       indentWithTabs: false
     });
+
+    /* Resizable Panes Logic */
+    function initResizers() {
+      const resizer1 = document.getElementById("resizer-1");
+      const resizer2 = document.getElementById("resizer-2");
+      const sidebar = document.getElementById("sidebar-pane");
+      const editorPane = document.getElementById("editor-pane");
+      const outputPane = document.getElementById("output-pane");
+
+      let currentResizer = null;
+      let x = 0;
+      let leftWidth = 0;
+      let rightWidth = 0;
+
+      const onMouseDown = (e, resizer) => {
+        currentResizer = resizer;
+        x = e.clientX;
+        resizer.classList.add("dragging");
+
+        if (resizer === resizer1) {
+          leftWidth = sidebar.getBoundingClientRect().width;
+        } else if (resizer === resizer2) {
+          leftWidth = editorPane.getBoundingClientRect().width;
+          rightWidth = outputPane.getBoundingClientRect().width;
+        }
+
+        document.addEventListener("mousemove", onMouseMove);
+        document.addEventListener("mouseup", onMouseUp);
+      };
+
+      const onMouseMove = (e) => {
+        const dx = e.clientX - x;
+
+        if (currentResizer === resizer1) {
+          const newWidth = leftWidth + dx;
+          if (newWidth >= 150 && newWidth <= 500) {
+            sidebar.style.width = `${newWidth}px`;
+          }
+        } else if (currentResizer === resizer2) {
+          const newEditorWidth = leftWidth + dx;
+          const newOutputWidth = rightWidth - dx;
+
+          if (newEditorWidth >= 150 && newOutputWidth >= 150) {
+            editorPane.style.flex = "none";
+            outputPane.style.flex = "none";
+            editorPane.style.width = `${newEditorWidth}px`;
+            outputPane.style.width = `${newOutputWidth}px`;
+          }
+        }
+
+        editor.refresh();
+      };
+
+      const onMouseUp = () => {
+        if (currentResizer) currentResizer.classList.remove("dragging");
+        currentResizer = null;
+        document.removeEventListener("mousemove", onMouseMove);
+        document.removeEventListener("mouseup", onMouseUp);
+        editor.refresh();
+      };
+
+      resizer1.addEventListener("mousedown", (e) => onMouseDown(e, resizer1));
+      resizer2.addEventListener("mousedown", (e) => onMouseDown(e, resizer2));
+    }
+
+    initResizers();
 
     try {
       const container = document.getElementById("embedded-projects");
@@ -841,8 +905,6 @@
       outputDiv.scrollTop = outputDiv.scrollHeight;
     }
 
-
-    
     async function runCode() {
       const outputDiv = document.getElementById("output");
       outputDiv.textContent = "";
@@ -852,7 +914,6 @@
       }
       
       try {
-        // Sync current workspace files to Pyodide Virtual File System
         const existingFSFiles = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of existingFSFiles) {
           try {
@@ -868,7 +929,6 @@
           pyodide.FS.writeFile(filename, content);
         }
         
-        // Parse user code, convert top-level input() into await input(), and execute inside an async context
         const userCode = projects[activeProject][activeFile];
         const wrappedCode = `
     import ast
@@ -884,10 +944,8 @@
                 return ast.Await(value=node)
             return node
     
-    # 1. Parse code into initial AST
     parsed_ast = ast.parse(code_str, filename="${activeFile}")
     
-    # 2. Wrap body inside an async function BEFORE transforming
     async_func = ast.AsyncFunctionDef(
         name="_user_async_main",
         args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
@@ -896,15 +954,12 @@
         returns=None
     )
     
-    # 3. Transform input calls inside the valid async function
     transformer = InputAwaitTransformer()
     transformed_func = transformer.visit(async_func)
     
-    # 4. Wrap transformed function into executable module AST
     mod = ast.Module(body=[transformed_func], type_ignores=[])
     ast.fix_missing_locations(mod)
     
-    # 5. Execute module and await async entry
     globs = {"__name__": "__main__"}
     exec(compile(mod, filename="${activeFile}", mode="exec"), globs)
     await globs["_user_async_main"]()
@@ -912,7 +967,6 @@
     
         await pyodide.runPythonAsync(wrappedCode);
         
-        // Sync modified files back to local state
         const filesInPyodide = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of filesInPyodide) {
           try {
@@ -931,7 +985,6 @@
       }
     }
 
-      
     function saveSelfHTML() {
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
         projects[activeProject][activeFile] = editor.getValue();
