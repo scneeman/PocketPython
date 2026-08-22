@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+  <!-- CodeMirror Comment Addon -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/comment/comment.min.js"></script>
 
   <!-- Pyodide (Python WebAssembly Runtime) -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
@@ -435,7 +437,11 @@
       lineNumbers: true,
       indentUnit: 4,
       tabSize: 4,
-      indentWithTabs: false
+      indentWithTabs: false,
+      extraKeys: {
+    "Ctrl-/": "toggleComment",
+    "Cmd-/": "toggleComment"
+  }
     });
 
     /* Resizable Panes Logic */
