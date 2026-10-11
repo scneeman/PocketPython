@@ -1,5 +1,63 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><base href="https://1552223634-atari-embeds.googleusercontent.com/embeds/0c327be859b966d45ca349fc63f26731/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.gh7qIZtzO5w.O%2Fd%3D1%2Frs%3DAHpOoo84YKT1RVy0T6hcXi5rH3LooB1WCw%2Fm%3D__features__" target="_blank">
+      <script>
+        (function() {
+          // Listen during capturing phase to intercept before <base target="_blank"> takes effect.
+          document.addEventListener('click', function(e) {
+            // Find the nearest ancestor anchor (handles nested icons, spans, svgs).
+            var el = e.target;
+            var anchor = null;
+            while (el && el !== document) {
+              if (el.tagName && el.tagName.toLowerCase() === 'a') {
+                anchor = el;
+                break;
+              }
+              el = el.parentElement;
+            }
+            if (!anchor) return;
+
+            // Only intercept relative in-page fragment links, not external links with hashes.
+            var href = anchor.getAttribute('href');
+            if (!href) return;
+            href = href.trim();
+            if (!href.startsWith('#')) return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            e.preventDefault();
+            e.stopPropagation();
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }, true); // useCapture: true is critical to preempt <base target="_blank">
+        })();
+      </script>
+    
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PyIDE</title>
@@ -365,7 +423,67 @@
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
         </div>
       </div>
-      <div id="sidebar-tree"></div>
+      <div id="sidebar-tree"><div class="folder-group"><div class="folder-header">
+          <span class="folder-label">
+            <span class="folder-icon">▼</span> 📁 DemoFunctions
+          </span>
+          <div class="item-actions">
+            <button class="action-btn" title="Rename folder">✏️</button>
+            <button class="action-btn" title="Add file">+ File</button>
+          </div>
+        </div><ul class="file-list "><li class="file-item">
+            <span class="file-label">📄 main.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 math_utils.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 README.txt</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li></ul></div><div class="folder-group"><div class="folder-header">
+          <span class="folder-label">
+            <span class="folder-icon">▼</span> 📁 DemoFileIO
+          </span>
+          <div class="item-actions">
+            <button class="action-btn" title="Rename folder">✏️</button>
+            <button class="action-btn" title="Add file">+ File</button>
+          </div>
+        </div><ul class="file-list "><li class="file-item">
+            <span class="file-label">📄 main.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li><li class="file-item">
+            <span class="file-label">📄 file.txt</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li></ul></div><div class="folder-group"><div class="folder-header">
+          <span class="folder-label">
+            <span class="folder-icon">▼</span> 📁 Demo
+          </span>
+          <div class="item-actions">
+            <button class="action-btn" title="Rename folder">✏️</button>
+            <button class="action-btn" title="Add file">+ File</button>
+          </div>
+        </div><ul class="file-list "><li class="file-item active">
+            <span class="file-label">📄 main.py</span>
+            <div class="item-actions">
+              <button class="action-btn" title="Rename file">✏️</button>
+              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
+            </div>
+          </li></ul></div></div>
     </div>
 
     <!-- Resizer 1 (Between Sidebar & Editor) -->
@@ -379,7 +497,7 @@
 
     <!-- Editor Section -->
     <div class="editor-section" id="editor-pane">
-      <div id="editor-header" class="section-header">Editor — DemoFileIO / main.py</div>
+      <div id="editor-header" class="section-header">Editor — Demo / main.py</div>
       <textarea id="code-editor" style="display: none;"></textarea>
     </div>
 
@@ -405,6 +523,9 @@
   <!-- Multi-Project Folder Structure -->
   <script id="embedded-projects" type="application/json">
 {
+  "Demo": {
+    "main.py": "print(\"Hello world!\")\n"
+  },
   "DemoFunctions": {
     "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)\n\n",
     "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n",
@@ -1043,4 +1164,61 @@
     initPyodide();
   </script>
 
-</body></html>
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>
