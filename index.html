@@ -1,74 +1,28 @@
 <!DOCTYPE html>
-<html lang="en"><head><base href="https://1552223634-atari-embeds.googleusercontent.com/embeds/0c327be859b966d45ca349fc63f26731/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.gh7qIZtzO5w.O%2Fd%3D1%2Frs%3DAHpOoo84YKT1RVy0T6hcXi5rH3LooB1WCw%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          // Listen during capturing phase to intercept before <base target="_blank"> takes effect.
-          document.addEventListener('click', function(e) {
-            // Find the nearest ancestor anchor (handles nested icons, spans, svgs).
-            var el = e.target;
-            var anchor = null;
-            while (el && el !== document) {
-              if (el.tagName && el.tagName.toLowerCase() === 'a') {
-                anchor = el;
-                break;
-              }
-              el = el.parentElement;
-            }
-            if (!anchor) return;
-
-            // Only intercept relative in-page fragment links, not external links with hashes.
-            var href = anchor.getAttribute('href');
-            if (!href) return;
-            href = href.trim();
-            if (!href.startsWith('#')) return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            e.preventDefault();
-            e.stopPropagation();
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }, true); // useCapture: true is critical to preempt <base target="_blank">
-        })();
-      </script>
-    
-
-  <meta charset="UTF-8">
+<html lang="en"><head><meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>PyIDE</title>
   
   <!-- CodeMirror Editor CSS & JS -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.css">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/theme/dracula.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
   <!-- CodeMirror Comment Addon -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/comment/comment.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/comment/comment.min.js"></script>
+  <!-- CodeMirror Hint Addons -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/anyword-hint.min.js"></script>
+  <!-- CodeMirror Auto-Close Brackets Addon -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/edit/closebrackets.min.js"></script>
+  <!-- CodeMirror Search & Replace Addons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/dialog/dialog.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/dialog/dialog.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/search/searchcursor.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/search/search.min.js"></script>
+  <!-- JSZip for Single-Project Export/Import -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- Pyodide (Python WebAssembly Runtime) -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.25.0/full/pyodide.js"></script>
@@ -82,6 +36,8 @@
       display: flex;
       flex-direction: column;
       height: 100vh;
+      width: 100vw;
+      overflow-x: hidden;
       padding: 12px;
       gap: 12px;
     }
@@ -108,7 +64,6 @@
     .credit-text {
       font-size: 0.7rem;
       color: #6272a4;
-
     }
 
     .status {
@@ -119,6 +74,7 @@
     .toolbar {
       display: flex;
       gap: 10px;
+      align-items: center;
     }
 
     button {
@@ -141,15 +97,31 @@
       background: #bd93f9;
     }
 
+    button.stop-btn {
+      background: #ff5555;
+      color: #ffffff;
+    }
+
+    button.theme-btn {
+      background: #44475a;
+      color: #f8f8f2;
+      border: 1px solid #6272a4;
+      padding: 8px 12px;
+    }
+
+    button.theme-btn:hover {
+      background: #6272a4;
+    }
+
     .main-container {
       display: flex;
       flex: 1;
-      gap: 0; /* Gaps removed so splitters touch pane edges smoothly */
+      gap: 0;
       min-height: 0;
+      min-width: 0;
       user-select: none;
     }
 
-    /* Resizer Bars */
     .resizer {
       width: 8px;
       cursor: col-resize;
@@ -163,7 +135,6 @@
       background: #6272a4;
     }
 
-    /* Sidebar Folder & File Tree UI */
     .sidebar-section {
       width: 260px;
       min-width: 150px;
@@ -182,29 +153,36 @@
       justify-content: space-between;
       align-items: center;
       background: #44475a;
-      padding: 6px 10px;
+      padding: 5px 8px;
+      gap: 4px;
     }
 
     .explorer-title {
-      font-size: 0.8rem;
+      font-size: 0.72rem;
       font-weight: bold;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.3px;
+      flex-shrink: 0;
     }
 
     .explorer-actions {
       display: flex;
-      gap: 4px;
+      gap: 3px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
     }
 
     .icon-btn {
       background: transparent;
       color: #f8f8f2;
       border: 1px solid #6272a4;
-      padding: 2px 6px;
-      font-size: 0.75rem;
-      border-radius: 4px;
+      padding: 2px 4px;
+      font-size: 0.68rem;
+      font-weight: 600;
+      border-radius: 3px;
       cursor: pointer;
+      white-space: nowrap;
+      line-height: 1.2;
     }
 
     .icon-btn:hover {
@@ -218,6 +196,29 @@
 
     .folder-group {
       margin-bottom: 2px;
+      border-top: 2px solid transparent;
+      border-bottom: 2px solid transparent;
+      transition: opacity 0.15s, border-color 0.1s;
+    }
+
+    .folder-group.dragging {
+      opacity: 0.45;
+    }
+
+    .folder-group.drag-over-top {
+      border-top: 2px solid #50fa7b;
+    }
+
+    .folder-group.drag-over-bottom {
+      border-bottom: 2px solid #50fa7b;
+    }
+
+    body.light-mode .folder-group.drag-over-top {
+      border-top-color: #0d6efd;
+    }
+
+    body.light-mode .folder-group.drag-over-bottom {
+      border-bottom-color: #0d6efd;
     }
 
     .folder-header {
@@ -328,7 +329,6 @@
       color: #50fa7b;
     }
 
-    /* Context Menu Styles */
     .context-menu {
       position: absolute;
       background: #282a36;
@@ -374,17 +374,422 @@
 
     .section-header {
       background: #44475a;
-      padding: 8px 12px;
-      font-size: 0.85rem;
+      padding: 6px 12px;
+      font-size: 0.72rem;
       font-weight: bold;
       text-transform: uppercase;
-      letter-spacing: 0.5px;
+      letter-spacing: 0.3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .font-controls {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      text-transform: none;
+      font-weight: normal;
+      font-size: 0.75rem;
+    }
+
+    .font-btn {
+      background: transparent;
+      color: #f8f8f2;
+      border: 1px solid #6272a4;
+      padding: 1px 6px;
+      font-size: 0.75rem;
+      border-radius: 3px;
+      cursor: pointer;
+      font-weight: bold;
+      line-height: 1;
+    }
+
+    .font-btn:hover {
+      background: #6272a4;
     }
 
     .CodeMirror {
       height: 100% !important;
       font-family: 'Fira Code', monospace;
       font-size: 14px;
+    }
+
+    .CodeMirror-linenumber {
+      cursor: pointer;
+    }
+
+    .breakpoints {
+      width: 14px;
+    }
+
+    .bp-marker {
+      color: #ff5555;
+      font-size: 13px;
+      line-height: 1;
+      text-align: center;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .bp-line-bg {
+      background: rgba(255, 85, 85, 0.16) !important;
+    }
+
+    .debug-active-line {
+      background: rgba(241, 250, 140, 0.28) !important;
+      border-left: 3px solid #f1fa8c;
+    }
+
+    body.light-mode .debug-active-line {
+      background: rgba(255, 193, 7, 0.35) !important;
+      border-left: 3px solid #d97706;
+    }
+
+    button.debug-btn {
+      background: #ffb86c;
+      color: #282a36;
+      padding: 6px 12px;
+      font-size: 0.85rem;
+    }
+
+    button.debug-btn.continue-btn {
+      background: #8be9fd;
+      color: #282a36;
+    }
+
+
+    #plot-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #111218;
+      border-bottom: 1px solid #44475a;
+      padding: 10px;
+      gap: 6px;
+      flex-shrink: 0;
+      max-height: 65%;
+      overflow: auto;
+    }
+
+    #plot-topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: #8be9fd;
+      font-family: monospace;
+    }
+
+    #plot-img-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      overflow: auto;
+      background: #ffffff;
+      border: 1px solid #6272a4;
+      border-radius: 4px;
+      padding: 4px;
+    }
+
+    #plot-output-img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    body.light-mode #plot-container {
+      background: #e9ecef;
+      border-bottom-color: #ced4da;
+    }
+
+    body.light-mode #plot-topbar {
+      color: #084298;
+    }
+
+    #image-preview-pane {
+      display: none;
+      flex: 1;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #191a21;
+      padding: 16px;
+      overflow: auto;
+      gap: 10px;
+    }
+
+    #image-preview-pane img {
+      max-width: 95%;
+      max-height: 85%;
+      border: 1px solid #6272a4;
+      background: #ffffff;
+      border-radius: 4px;
+    }
+
+    body.light-mode #image-preview-pane {
+      background: #f8f9fa;
+    }
+
+    #tk-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #111218;
+      border-bottom: 1px solid #44475a;
+      padding: 10px;
+      gap: 6px;
+      flex-shrink: 0;
+      max-height: 65%;
+      overflow: auto;
+    }
+
+    #tk-topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: #8be9fd;
+      font-family: monospace;
+    }
+
+    #tk-window-frame {
+      border: 2px solid #6272a4;
+      border-radius: 4px;
+      background: #f0f0f0;
+      color: #000000;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #tk-titlebar {
+      background: #2b2d42;
+      color: #ffffff;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      padding: 4px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+
+    #tk-root-mount {
+      position: relative;
+      background: #f0f0f0;
+      color: #000000;
+      font-family: Arial, sans-serif;
+      font-size: 14px;
+      overflow: auto;
+    }
+
+    #tk-root-mount button {
+      background: #e1e1e1;
+      color: #000000;
+      border: 1px solid #adadad;
+      border-radius: 3px;
+      padding: 4px 10px;
+      font-weight: normal;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #tk-root-mount button:hover {
+      background: #e5f1fb;
+      border-color: #0078d7;
+    }
+
+    #tk-root-mount input[type="text"], #tk-root-mount textarea {
+      background: #ffffff;
+      color: #000000;
+      border: 1px solid #7a7a7a;
+      border-radius: 2px;
+      padding: 3px 6px;
+      font-family: Arial, sans-serif;
+      font-size: 13px;
+    }
+
+    body.light-mode #tk-container {
+      background: #e9ecef;
+      border-bottom-color: #ced4da;
+    }
+
+    body.light-mode #tk-topbar {
+      color: #084298;
+    }
+
+    #pygame-container {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #111218;
+      border-bottom: 1px solid #44475a;
+      padding: 10px;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    #pygame-topbar {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: #8be9fd;
+      font-family: monospace;
+    }
+
+    #pygame-canvas-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      overflow: auto;
+    }
+
+    #pygame-canvas {
+      border: 1px solid #6272a4;
+      background: #000000;
+      display: block;
+      outline: none;
+      max-width: 100%;
+      height: auto;
+    }
+
+    #pygame-canvas:focus {
+      border-color: #50fa7b;
+      box-shadow: 0 0 0 2px rgba(80, 250, 123, 0.25);
+    }
+
+    #trace-container {
+      display: none;
+      flex-direction: column;
+      background: #14151e;
+      border-top: 1px solid #44475a;
+      max-height: 36%;
+      min-height: 110px;
+      flex-shrink: 0;
+    }
+
+    #trace-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      background: #343746;
+      font-size: 0.75rem;
+      font-weight: bold;
+      color: #50fa7b;
+    }
+
+    #trace-table-wrap {
+      overflow: auto;
+      flex: 1;
+      padding: 6px 10px;
+    }
+
+    #trace-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: monospace;
+      font-size: 12.5px;
+    }
+
+    #trace-table th, #trace-table td {
+      text-align: left;
+      padding: 4px 8px;
+      border-bottom: 1px solid #343746;
+      vertical-align: top;
+    }
+
+    #trace-table th {
+      color: #8be9fd;
+      font-weight: bold;
+      position: sticky;
+      top: 0;
+      background: #14151e;
+    }
+
+    #trace-table td.var-name {
+      color: #ffb86c;
+      font-weight: bold;
+      white-space: nowrap;
+    }
+
+    #trace-table td.var-type {
+      color: #bd93f9;
+      white-space: nowrap;
+    }
+
+    #trace-table td.var-val {
+      color: #f8f8f2;
+      word-break: break-word;
+    }
+
+    body.light-mode #trace-container {
+      background: #ffffff;
+      border-top-color: #ced4da;
+    }
+
+    body.light-mode #trace-topbar {
+      background: #e9ecef;
+      color: #084298;
+    }
+
+    body.light-mode #trace-table th {
+      background: #ffffff;
+      color: #0d6efd;
+    }
+
+    body.light-mode #trace-table th,
+    body.light-mode #trace-table td {
+      border-bottom-color: #dee2e6;
+    }
+
+    body.light-mode #trace-table td.var-name {
+      color: #b45309;
+    }
+
+    body.light-mode #trace-table td.var-type {
+      color: #6f42c1;
+    }
+
+    body.light-mode #trace-table td.var-val {
+      color: #212529;
+    }
+
+    .CodeMirror-dialog {
+      background: #282a36 !important;
+      color: #f8f8f2 !important;
+      border-bottom: 1px solid #6272a4 !important;
+    }
+
+    .CodeMirror-dialog input {
+      color: #f8f8f2 !important;
+      background: #191a21 !important;
+      border: 1px solid #6272a4 !important;
+      padding: 2px 6px;
+    }
+
+    body.light-mode .CodeMirror-dialog {
+      background: #f8f9fa !important;
+      color: #212529 !important;
+      border-bottom: 1px solid #ced4da !important;
+    }
+
+    body.light-mode .CodeMirror-dialog input {
+      color: #212529 !important;
+      background: #ffffff !important;
+      border: 1px solid #adb5bd !important;
     }
 
     #output {
@@ -397,175 +802,1744 @@
       background: #191a21;
       color: #f8f8f2;
     }
+
+    /* Essentials Mode Overrides */
+    body.essentials-mode .full-tool-only {
+      display: none !important;
+    }
+
+    body.essentials-mode .breakpoints {
+      display: none !important;
+    }
+
+    body.essentials-mode .CodeMirror-linenumber {
+      cursor: default;
+    }
+
+    /* Light Mode Overrides */
+    body.light-mode {
+      background-color: #e9ecef;
+      color: #212529;
+    }
+
+    body.light-mode header,
+    body.light-mode .sidebar-section,
+    body.light-mode .editor-section,
+    body.light-mode .output-section {
+      background: #ffffff;
+      border: 1px solid #ced4da;
+    }
+
+    body.light-mode .credit-text {
+      color: #6c757d;
+    }
+
+    body.light-mode button.theme-btn {
+      background: #f8f9fa;
+      color: #212529;
+      border-color: #adb5bd;
+    }
+
+    body.light-mode button.theme-btn:hover {
+      background: #e2e6ea;
+    }
+
+    body.light-mode .explorer-header,
+    body.light-mode .section-header {
+      background: #dee2e6;
+      color: #212529;
+    }
+
+    body.light-mode .icon-btn,
+    body.light-mode .font-btn {
+      color: #212529;
+      border-color: #adb5bd;
+    }
+
+    body.light-mode .icon-btn:hover,
+    body.light-mode .font-btn:hover {
+      background: #ced4da;
+    }
+
+    body.light-mode .folder-header {
+      background: #f1f3f5;
+      color: #495057;
+    }
+
+    body.light-mode .folder-header:hover {
+      background: #e9ecef;
+    }
+
+    body.light-mode .folder-icon {
+      color: #0d6efd;
+    }
+
+    body.light-mode .file-item {
+      color: #212529;
+    }
+
+    body.light-mode .file-item:hover {
+      background: #e9ecef;
+    }
+
+    body.light-mode .file-item.active {
+      background: #cfe2ff;
+      color: #084298;
+    }
+
+    body.light-mode .context-menu {
+      background: #ffffff;
+      border-color: #ced4da;
+    }
+
+    body.light-mode .context-menu-item {
+      color: #212529;
+    }
+
+    body.light-mode .context-menu-item:hover {
+      background: #e9ecef;
+      color: #084298;
+    }
+
+    body.light-mode #pygame-container {
+      background: #e9ecef;
+      border-bottom-color: #ced4da;
+    }
+
+    body.light-mode #pygame-topbar {
+      color: #084298;
+    }
+
+    body.light-mode #output {
+      background: #f8f9fa;
+      color: #212529;
+    }
+
+    body.light-mode #input-modal > div {
+      background: #ffffff !important;
+      border-color: #ced4da !important;
+    }
+
+    body.light-mode #input-modal-prompt {
+      color: #212529 !important;
+    }
+
+    body.light-mode #input-modal-field {
+      background: #f8f9fa !important;
+      color: #212529 !important;
+      border-color: #ced4da !important;
+    }
   </style>
 </head>
-<body onclick="hideContextMenu()">
+<body class="essentials-mode" onclick="hideContextMenu()">
 
   <header>
     <div class="title-container">
       <h2>Python IDE</h2>
       <span class="credit-text">Created by S. Neeman with Gemini ♊</span>
     </div>
-    <span id="status" class="status" style="color: rgb(241, 250, 140);">Loading Python Runtime...</span>
+    <span id="status" class="status" style="color: rgb(241, 250, 140);" data-state="loading">Loading Python Runtime...</span>
     <div class="toolbar">
+      <button id="mode-toggle-btn" class="theme-btn" onclick="toggleIdeMode()" title="Switch between Essentials Mode and Full Tools">🛠️ Full Tools</button>
+      <button id="theme-toggle-btn" class="theme-btn" onclick="toggleTheme()" title="Switch Theme">☀️ Light Mode</button>
       <button id="run-btn" onclick="runCode()" disabled="">▶ Run Code</button>
+      <button id="step-btn" class="debug-btn" onclick="debugStep()" style="display: none;" title="Execute Current Line and Pause on Next (F10)">⏭ Step (F10)</button>
+      <button id="continue-btn" class="debug-btn continue-btn" onclick="debugContinue()" style="display: none;" title="Resume Until Next Breakpoint (F8)">▶▶ Continue (F8)</button>
+      <button id="stop-btn" class="stop-btn" onclick="stopCode()" style="display: none;">⏹ Stop</button>
       <button class="secondary" onclick="saveSelfHTML()">💾 Save IDE State (.html)</button>
     </div>
   </header>
 
   <div class="main-container">
-    <!-- Project Folder Sidebar -->
     <div class="sidebar-section" id="sidebar-pane">
       <div class="explorer-header">
         <span class="explorer-title">Explorer</span>
         <div class="explorer-actions">
           <button class="icon-btn" onclick="createNewFolder()" title="Create New Folder/Project">+ Folder</button>
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
+          <button class="icon-btn" onclick="triggerFileUpload()" title="Upload Image, CSV, TXT, PY, or Project ZIP">⬆ Upload</button>
+          <input type="file" id="file-upload-input" multiple="" accept="image/*,.csv,.txt,.py,.json,.zip" style="display: none;" onchange="handleFileUpload(event)">
         </div>
       </div>
-      <div id="sidebar-tree"><div class="folder-group"><div class="folder-header">
-          <span class="folder-label">
-            <span class="folder-icon">▼</span> 📁 DemoFunctions
-          </span>
-          <div class="item-actions">
-            <button class="action-btn" title="Rename folder">✏️</button>
-            <button class="action-btn" title="Add file">+ File</button>
-          </div>
-        </div><ul class="file-list "><li class="file-item">
-            <span class="file-label">📄 main.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 math_utils.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 README.txt</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li></ul></div><div class="folder-group"><div class="folder-header">
-          <span class="folder-label">
-            <span class="folder-icon">▼</span> 📁 DemoFileIO
-          </span>
-          <div class="item-actions">
-            <button class="action-btn" title="Rename folder">✏️</button>
-            <button class="action-btn" title="Add file">+ File</button>
-          </div>
-        </div><ul class="file-list "><li class="file-item">
-            <span class="file-label">📄 main.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li><li class="file-item">
-            <span class="file-label">📄 file.txt</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li></ul></div><div class="folder-group"><div class="folder-header">
-          <span class="folder-label">
-            <span class="folder-icon">▼</span> 📁 Demo
-          </span>
-          <div class="item-actions">
-            <button class="action-btn" title="Rename folder">✏️</button>
-            <button class="action-btn" title="Add file">+ File</button>
-          </div>
-        </div><ul class="file-list "><li class="file-item active">
-            <span class="file-label">📄 main.py</span>
-            <div class="item-actions">
-              <button class="action-btn" title="Rename file">✏️</button>
-              <button class="action-btn delete-btn" title="Delete file">🗑️</button>
-            </div>
-          </li></ul></div></div>
+      <div id="sidebar-tree"></div>
     </div>
 
-    <!-- Resizer 1 (Between Sidebar & Editor) -->
     <div class="resizer" id="resizer-1"></div>
 
-    <!-- Context Menu -->
     <div id="context-menu" class="context-menu" style="display: none;">
+      <div id="ctx-download" class="context-menu-item">⬇️ Download</div>
       <div id="ctx-rename" class="context-menu-item">✏️ Rename</div>
       <div id="ctx-delete" class="context-menu-item danger">🗑️ Delete</div>
     </div>
 
-    <!-- Editor Section -->
     <div class="editor-section" id="editor-pane">
-      <div id="editor-header" class="section-header">Editor — Demo / main.py</div>
+      <div class="section-header">
+        <span id="editor-header">Editor — Demo / main.py</span>
+        <div class="font-controls">
+          <button class="font-btn full-tool-only" id="clear-bp-btn" onclick="clearAllBreakpoints()" title="Clear All Breakpoints" style="display: none; margin-right: 4px; color: #ff5555;">● Clear BPs</button>
+          <button class="font-btn full-tool-only" onclick="triggerFindReplace()" title="Find &amp; Replace (Ctrl+H / Ctrl+F)" style="margin-right: 6px;">🔁 Replace</button>
+          <span>Font Size</span>
+          <button class="font-btn" onclick="changeFontSize('editor', 1)">+</button>
+          <button class="font-btn" onclick="changeFontSize('editor', -1)">-</button>
+        </div>
+      </div>
       <textarea id="code-editor" style="display: none;"></textarea>
+      <div id="image-preview-pane" style="display: none;">
+        <img id="explorer-image-preview" alt="Image Preview">
+        <span id="explorer-image-info" style="font-family: monospace; font-size: 0.8rem; color: #8be9fd;"></span>
+      </div>
     </div>
 
-    <!-- Resizer 2 (Between Editor & Console) -->
     <div class="resizer" id="resizer-2"></div>
 
-    <!-- Console Section -->
     <div class="output-section" id="output-pane">
-      <div class="section-header">Console Output</div>
+      <div class="section-header">
+        <span id="output-header-title">Console Output</span>
+        <div class="font-controls">
+          <button class="font-btn full-tool-only" id="toggle-trace-btn" onclick="toggleTracePanel()" style="margin-right: 4px;" title="Toggle Variable Trace Watcher">🔍 Variables</button>
+          <button class="font-btn full-tool-only" onclick="copyConsoleOutput()" style="margin-right: 4px;" title="Copy Console Output">📋 Copy</button>
+          <button class="font-btn full-tool-only" onclick="clearConsoleOutput()" style="margin-right: 6px;" title="Clear Console">🧹 Clear</button>
+          <button class="font-btn" id="clear-canvas-btn" onclick="hidePygameCanvas()" style="display: none; margin-right: 6px;" title="Hide Pygame Window">Hide Screen</button>
+          <button class="font-btn" id="hide-tk-btn" onclick="hideTkWindow()" style="display: none; margin-right: 6px;" title="Hide Tkinter Window">Hide GUI</button>
+          <button class="font-btn" id="hide-plot-btn" onclick="hidePlotWindow()" style="display: none; margin-right: 6px;" title="Hide Plot / Image">Hide Plot</button>
+          <span>Font Size</span>
+          <button class="font-btn" onclick="changeFontSize('output', 1)">+</button>
+          <button class="font-btn" onclick="changeFontSize('output', -1)">-</button>
+        </div>
+      </div>
+      <div id="plot-container" style="display: none;">
+        <div id="plot-topbar">
+          <span id="plot-caption">Plot / Image Output</span>
+          <button class="font-btn" onclick="downloadPlotImage()" title="Save Chart/Image as PNG">⬇ Download PNG</button>
+        </div>
+        <div id="plot-img-wrap">
+          <img id="plot-output-img" alt="Plot Output">
+        </div>
+      </div>
+      <div id="tk-container" style="display: none;">
+        <div id="tk-topbar">
+          <span>Tkinter GUI Window</span>
+          <span>Interactive Window</span>
+        </div>
+        <div id="tk-window-frame">
+          <div id="tk-titlebar">
+            <span id="tk-window-title">tk</span>
+            <span style="cursor:pointer; font-weight:bold;" onclick="stopCode()" title="Close Window">✕</span>
+          </div>
+          <div id="tk-root-mount" style="width: 300px; height: 200px;"></div>
+        </div>
+      </div>
+      <div id="pygame-container" style="display: none;">
+        <div id="pygame-topbar">
+          <span id="pygame-caption">Pygame Window</span>
+          <span>Click canvas for keyboard focus</span>
+        </div>
+        <div id="pygame-canvas-wrap">
+          <canvas id="pygame-canvas" width="500" height="400" tabindex="0"></canvas>
+        </div>
+      </div>
       <div id="output">Initialize code and press Run...</div>
+      <div id="trace-container" style="display: none;">
+        <div id="trace-topbar">
+          <span>Variable Watcher (Post-Run State)</span>
+          <span id="trace-count" style="font-weight: normal; opacity: 0.85;">0 variables</span>
+        </div>
+        <div id="trace-table-wrap">
+          <table id="trace-table">
+            <thead>
+              <tr>
+                <th>Variable</th>
+                <th>Type</th>
+                <th>Final Value</th>
+              </tr>
+            </thead>
+            <tbody id="trace-tbody">
+              <tr><td colspan="3" style="opacity: 0.7;">Run a Python script to inspect variables and lists.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
   </div>
 
-  <!-- Custom Input Dialog Modal -->
   <div id="input-modal" style="display: none; position: fixed; inset: 0px; background: rgba(0, 0, 0, 0.7); align-items: center; justify-content: center; z-index: 9999;">
     <div style="background: #282a36; border: 1px solid #6272a4; padding: 18px; border-radius: 8px; width: 320px; display: flex; flex-direction: column; gap: 10px;">
-      <label id="input-modal-prompt" style="font-family: monospace; color: #f8f8f2; font-size: 14px;">Enter something to add: </label>
+      <label id="input-modal-prompt" style="font-family: monospace; color: #f8f8f2; font-size: 14px;">type something:</label>
       <input type="text" id="input-modal-field" style="background: #191a21; color: #f8f8f2; border: 1px solid #6272a4; padding: 8px; border-radius: 4px; font-family: monospace; font-size: 14px;">
       <button id="input-modal-submit" style="background: #50fa7b; color: #282a36; font-weight: bold; padding: 6px; border: none; border-radius: 4px; cursor: pointer;">Submit</button>
     </div>
   </div>
 
-  <!-- Multi-Project Folder Structure -->
+
+<!-- embedded projects here -->
   <script id="embedded-projects" type="application/json">
 {
   "Demo": {
-    "main.py": "print(\"Hello world!\")\n"
-  },
-  "DemoFunctions": {
-    "main.py": "# Calculator App Entry Point\nimport math_utils\n\nx, y = 10, 5\nans = math_utils.add(x, y)\nprint(\"Add: \", ans)\n\n",
-    "math_utils.py": "# Math Helpers Module\n\ndef add(a, b):\n    return a + b\n\ndef multiply(a, b):\n    return a * b\n",
-    "README.txt": "To save your work, click Save IDE State (.html) in the top right. \n\nThis will download an updated .html file containing \nyour latest code and project structure. \n\nOpen this new file next time you resume working, \nand repeat the process whenever you save."
+    "main.py": "'''\n    --- README ---\n    \n    Reloading the page will **lose your work**\n    \n    Data in this IDE must be saved locally.\n        (top right button)\n    Then you can open that local file to resume your work\n        (located in your 'downloads' folder)\n\n'''\n\n\nprint(\"Hello world!\")"
   },
   "DemoFileIO": {
     "main.py": "# Read from file\nf = open(\"file.txt\", \"r\")\nall_data = f.read()\nprint(\"Current file contents:\\n\", all_data)\nf.close()\n\n# Write to file with input\ntemp = input(\"Enter something to add: \")\nf = open(\"file.txt\", \"a\")\nf.write(\"\\n\"+temp)\nf.close()\nprint(\"\\nSuccessfully wrote to file.txt!\")",
     "file.txt": "potato"
+  },
+  "DemoPygame": {
+    "main.py": "import pygame\nimport random\n\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\n\nfont = pygame.font.SysFont(\"Arial\", 20)\ninstructions = font.render(\"Press the space bar to change the color\", True, (0, 0, 0))\n\nx = 250\ny = 175\nvx = 3\nvy = 2\nradius = 20\ncolor = (220, 50, 70)\n\nrunning = True\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n        if event.type == pygame.KEYDOWN:\n            if event.key == pygame.K_SPACE:\n                r = random.randint(0, 255)\n                g = random.randint(0, 255)\n                b = random.randint(0, 255)\n                color = (r, g, b)\n\n    # Move the ball\n    x = x + vx\n    y = y + vy\n\n    # Bounce off the walls\n    if x - radius <= 0 or x + radius >= 500:\n        vx = -vx\n    if y - radius <= 0 or y + radius >= 350:\n        vy = -vy\n\n    # Draw everything\n    screen.fill((255, 255, 255))\n    screen.blit(instructions, (20, 20))\n    pygame.draw.circle(screen, color, (x, y), radius)\n    pygame.display.flip()\n    pygame.time.delay(10)\n\npygame.quit()"
+  },
+  "DemoTurtle": {
+    "main.py": "import turtle\n\nscreen = turtle.Screen()\nscreen.bgcolor(\"white\")\n\nt = turtle.Turtle()\nt.shape(\"turtle\")\nt.color(\"blue\")\nt.pensize(3)\nt.speed(5)\n\nfor i in range(4):\n    t.forward(100)\n    t.right(90)\n\nt.penup()\nt.goto(-60, -40)\nt.pendown()\nt.color(\"red\")\nt.circle(50)\n\nturtle.done()\n"
+  },
+  "DemoTkinter": {
+    "main.py": "import tkinter as tk\n\nroot = tk.Tk()\nroot.title(\"Multi-Screen App\")\nroot.wm_geometry(\"500x400\")\n\n# Stack both frames in row 0, column 0\nframe1 = tk.Frame(root, bg=\"#d8f3dc\")\nframe1.grid(row=0, column=0, sticky=\"nsew\")\n\nframe2 = tk.Frame(root, bg=\"#caf0f8\")\nframe2.grid(row=0, column=0, sticky=\"nsew\")\n\n# Functions to switch screens using tkraise()\ndef go_to_screen_2():\n    frame2.tkraise()\n\ndef go_to_screen_1():\n    frame1.tkraise()\n\n# Screen 1 widgets\nlbl1 = tk.Label(frame1, text=\"Welcome to Screen 1\", font=(\"Arial\", 18, \"bold\"), bg=\"#d8f3dc\")\nlbl1.pack(pady=30)\n\nbtn1 = tk.Button(frame1, text=\"Go to Screen 2\", command=go_to_screen_2)\nbtn1.pack(pady=10)\n\n# Screen 2 widgets\nlbl2 = tk.Label(frame2, text=\"You are on Screen 2!\", font=(\"Arial\", 18, \"bold\"), bg=\"#caf0f8\")\nlbl2.pack(pady=30)\n\nbtn2 = tk.Button(frame2, text=\"Back to Screen 1\", command=go_to_screen_1)\nbtn2.pack(pady=10)\n\n# Bring Screen 1 to the top initially\nframe1.tkraise()\n\nroot.mainloop()\n"
+  },
+  "DemoMatplotlib": {
+    "main.py": "import matplotlib.pyplot as plt\nimport numpy as np\n\ndays = [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\"]\nscores = np.array([78, 85, 82, 91, 95])\n\nplt.plot(days, scores, marker=\"o\", color=\"blue\")\nplt.title(\"Weekly Quiz Scores\")\nplt.xlabel(\"Day of Week\")\nplt.ylabel(\"Score (%)\")\nplt.grid(True)\nplt.show()\n"
+  },
+  "DemoPandas": {
+    "main.py": "import pandas as pd\n\ndf = pd.read_csv(\"grades.csv\")\nprint(\"All Student Data:\")\nprint(df)\n\nprint(\"\\nAverage Score:\")\nprint(df[\"Score\"].mean())\n",
+    "grades.csv": "Name,Grade,Score\nAlex,10,88\nJordan,11,94\nSam,9,81\nTaylor,12,96\n"
+  },
+  "DemoPillow": {
+    "main.py": "from PIL import Image, ImageDraw\n\n# Create a 300x200 light blue image\nimg = Image.new(\"RGB\", (300, 200), \"lightblue\")\ndraw = ImageDraw.Draw(img)\n\n# Draw a yellow sun and green grass\ndraw.ellipse([210, 20, 270, 80], fill=\"yellow\", outline=\"orange\")\ndraw.rectangle([0, 150, 300, 200], fill=\"green\")\n\nimg.save(\"scene.png\")\nimg.show()\nprint(\"Saved scene.png to the Explorer!\")\n"
+  },
+  "DemoDatabase": {
+    "main.py": "import sqlite3\n\n# Create an in-memory SQLite database\nconn = sqlite3.connect(\":memory:\")\ncursor = conn.cursor()\n\ncursor.execute(\"CREATE TABLE scores (name TEXT, unit TEXT, score INTEGER)\")\ncursor.executemany(\"INSERT INTO scores VALUES (?, ?, ?)\", [\n    (\"Alex\", \"Algorithms\", 92),\n    (\"Jordan\", \"Data\", 88),\n    (\"Sam\", \"Algorithms\", 95),\n    (\"Taylor\", \"Internet\", 91)\n])\nconn.commit()\n\nprint(\"High Scores (90+):\")\nfor row in cursor.execute(\"SELECT name, unit, score FROM scores WHERE score >= 90 ORDER BY score DESC\"):\n    print(row[0], \"-\", row[1], \":\", row[2])\n\nconn.close()\n"
+  },
+  "DemoAPI": {
+    "main.py": "import requests\n\n# Fetch live earthquake data from USGS (no API key needed)\nurl = \"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson\"\nprint(\"Fetching live USGS earthquake data...\")\nresponse = requests.get(url)\ndata = response.json()\n\nquakes = data[\"features\"]\nprint(\"Total M2.5+ earthquakes in the past 24 hours:\", len(quakes))\nprint(\"\\nMost recent 5 events:\")\n\nfor q in quakes[:5]:\n    props = q[\"properties\"]\n    mag = props[\"mag\"]\n    place = props[\"place\"]\n    print(\"Magnitude\", mag, \"at\", place)\n"
   }
 }
 </script>
 
+
+
+
+
   <script>
     let pyodide;
     let isPyodideReady = false;
+    let isCodeRunning = false;
     let projects = {};
     let collapsedFolders = {}; 
     let activeProject = "";
     let activeFile = "";
+    let editorFontSize = 14;
+    let outputFontSize = 14;
+
+    // Pygame browser bridge state
+    window.__pygameState = {
+      stopRequested: false,
+      eventQueue: [],
+      pressedKeys: {},
+      mousePos: [0, 0],
+      mouseButtons: [false, false, false],
+      offscreenCanvas: null,
+      offscreenCtx: null
+    };
+
+    function mapKeyToPygame(e) {
+      const code = e.code || "";
+      const key = e.key || "";
+      if (code === "ArrowUp") return 273;
+      if (code === "ArrowDown") return 274;
+      if (code === "ArrowRight") return 275;
+      if (code === "ArrowLeft") return 276;
+      if (code === "Space") return 32;
+      if (code === "Enter" || code === "NumpadEnter") return 13;
+      if (code === "Escape") return 27;
+      if (code === "Tab") return 9;
+      if (code === "Backspace") return 8;
+      if (code === "ShiftLeft" || code === "ShiftRight") return 304;
+      if (code === "ControlLeft" || code === "ControlRight") return 306;
+      if (code === "AltLeft" || code === "AltRight") return 308;
+      if (key.length === 1) {
+        return key.toLowerCase().charCodeAt(0);
+      }
+      return e.keyCode || 0;
+    }
+
+    function initPygameCanvasEvents() {
+      const canvas = document.getElementById("pygame-canvas");
+      if (!canvas) return;
+
+      const getScaledCoords = (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width ? canvas.width / rect.width : 1;
+        const scaleY = rect.height ? canvas.height / rect.height : 1;
+        return [
+          Math.max(0, Math.min(canvas.width, Math.round((e.clientX - rect.left) * scaleX))),
+          Math.max(0, Math.min(canvas.height, Math.round((e.clientY - rect.top) * scaleY)))
+        ];
+      };
+
+      canvas.addEventListener("mousemove", (e) => {
+        const pos = getScaledCoords(e);
+        window.__pygameState.mousePos = pos;
+        window.__pygameState.eventQueue.push({
+          type: "MOUSEMOTION",
+          pos: pos,
+          buttons: [...window.__pygameState.mouseButtons]
+        });
+      });
+
+      canvas.addEventListener("mousedown", (e) => {
+        canvas.focus();
+        const pos = getScaledCoords(e);
+        window.__pygameState.mousePos = pos;
+        if (e.button >= 0 && e.button < 3) {
+          window.__pygameState.mouseButtons[e.button] = true;
+        }
+        window.__pygameState.eventQueue.push({
+          type: "MOUSEBUTTONDOWN",
+          pos: pos,
+          button: e.button + 1
+        });
+      });
+
+      canvas.addEventListener("mouseup", (e) => {
+        const pos = getScaledCoords(e);
+        window.__pygameState.mousePos = pos;
+        if (e.button >= 0 && e.button < 3) {
+          window.__pygameState.mouseButtons[e.button] = false;
+        }
+        window.__pygameState.eventQueue.push({
+          type: "MOUSEBUTTONUP",
+          pos: pos,
+          button: e.button + 1
+        });
+      });
+
+      canvas.addEventListener("keydown", (e) => {
+        const k = mapKeyToPygame(e);
+        if ([273, 274, 275, 276, 32].includes(k)) {
+          e.preventDefault();
+        }
+        window.__pygameState.pressedKeys[k] = true;
+        window.__pygameState.eventQueue.push({
+          type: "KEYDOWN",
+          key: k,
+          unicode: e.key && e.key.length === 1 ? e.key : ""
+        });
+      });
+
+      canvas.addEventListener("keyup", (e) => {
+        const k = mapKeyToPygame(e);
+        delete window.__pygameState.pressedKeys[k];
+        window.__pygameState.eventQueue.push({
+          type: "KEYUP",
+          key: k
+        });
+      });
+
+      canvas.addEventListener("blur", () => {
+        window.__pygameState.pressedKeys = {};
+      });
+    }
+
+    function showPygameCanvas(width, height) {
+      const container = document.getElementById("pygame-container");
+      const canvas = document.getElementById("pygame-canvas");
+      const clearBtn = document.getElementById("clear-canvas-btn");
+      canvas.width = width;
+      canvas.height = height;
+      container.style.display = "flex";
+      if (clearBtn) clearBtn.style.display = "inline-block";
+
+      if (!window.__pygameState.offscreenCanvas) {
+        window.__pygameState.offscreenCanvas = document.createElement("canvas");
+      }
+      window.__pygameState.offscreenCanvas.width = width;
+      window.__pygameState.offscreenCanvas.height = height;
+      window.__pygameState.offscreenCtx = window.__pygameState.offscreenCanvas.getContext("2d");
+      window.__pygameState.offscreenCtx.fillStyle = "#000000";
+      window.__pygameState.offscreenCtx.fillRect(0, 0, width, height);
+
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, width, height);
+      setTimeout(() => canvas.focus(), 30);
+    }
+
+    function hidePygameCanvas() {
+      const container = document.getElementById("pygame-container");
+      const clearBtn = document.getElementById("clear-canvas-btn");
+      if (container) container.style.display = "none";
+      if (clearBtn) clearBtn.style.display = "none";
+      window.__turtleState.active = false;
+    }
+
+    function setPygameCaption(title) {
+      const cap = document.getElementById("pygame-caption");
+      if (cap) cap.textContent = title || "Pygame Window";
+    }
+
+    function pygameDrawOp(opJson) {
+      const ctx = window.__pygameState.offscreenCtx;
+      if (!ctx) return;
+      const op = JSON.parse(opJson);
+      ctx.save();
+      if (op.type === "fill") {
+        ctx.fillStyle = op.color;
+        if (op.rect) {
+          ctx.fillRect(op.rect[0], op.rect[1], op.rect[2], op.rect[3]);
+        } else {
+          ctx.fillRect(0, 0, ctx.canvas.width, ctx.canvas.height);
+        }
+      } else if (op.type === "rect") {
+        if (op.width === 0) {
+          ctx.fillStyle = op.color;
+          ctx.fillRect(op.rect[0], op.rect[1], op.rect[2], op.rect[3]);
+        } else {
+          ctx.strokeStyle = op.color;
+          ctx.lineWidth = op.width;
+          ctx.strokeRect(op.rect[0], op.rect[1], op.rect[2], op.rect[3]);
+        }
+      } else if (op.type === "circle") {
+        ctx.beginPath();
+        ctx.arc(op.center[0], op.center[1], op.radius, 0, Math.PI * 2);
+        if (op.width === 0) {
+          ctx.fillStyle = op.color;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = op.color;
+          ctx.lineWidth = op.width;
+          ctx.stroke();
+        }
+      } else if (op.type === "ellipse") {
+        const [x, y, w, h] = op.rect;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w) / 2, Math.abs(h) / 2, 0, 0, Math.PI * 2);
+        if (op.width === 0) {
+          ctx.fillStyle = op.color;
+          ctx.fill();
+        } else {
+          ctx.strokeStyle = op.color;
+          ctx.lineWidth = op.width;
+          ctx.stroke();
+        }
+      } else if (op.type === "line") {
+        ctx.beginPath();
+        ctx.moveTo(op.start[0], op.start[1]);
+        ctx.lineTo(op.end[0], op.end[1]);
+        ctx.strokeStyle = op.color;
+        ctx.lineWidth = op.width || 1;
+        ctx.stroke();
+      } else if (op.type === "lines") {
+        if (op.points && op.points.length > 0) {
+          ctx.beginPath();
+          ctx.moveTo(op.points[0][0], op.points[0][1]);
+          for (let i = 1; i < op.points.length; i++) {
+            ctx.lineTo(op.points[i][0], op.points[i][1]);
+          }
+          if (op.closed) ctx.closePath();
+          ctx.strokeStyle = op.color;
+          ctx.lineWidth = op.width || 1;
+          ctx.stroke();
+        }
+      } else if (op.type === "polygon") {
+        if (op.points && op.points.length > 0) {
+          ctx.beginPath();
+          ctx.moveTo(op.points[0][0], op.points[0][1]);
+          for (let i = 1; i < op.points.length; i++) {
+            ctx.lineTo(op.points[i][0], op.points[i][1]);
+          }
+          ctx.closePath();
+          if (op.width === 0) {
+            ctx.fillStyle = op.color;
+            ctx.fill();
+          } else {
+            ctx.strokeStyle = op.color;
+            ctx.lineWidth = op.width;
+            ctx.stroke();
+          }
+        }
+      } else if (op.type === "arc") {
+        const [x, y, w, h] = op.rect;
+        ctx.beginPath();
+        ctx.ellipse(x + w / 2, y + h / 2, Math.abs(w) / 2, Math.abs(h) / 2, 0, -op.stop_angle, -op.start_angle);
+        ctx.strokeStyle = op.color;
+        ctx.lineWidth = op.width || 1;
+        ctx.stroke();
+      } else if (op.type === "text") {
+        ctx.font = op.font;
+        ctx.fillStyle = op.color;
+        ctx.textBaseline = "top";
+        ctx.fillText(op.text, op.pos[0], op.pos[1]);
+      } else if (op.type === "image_data") {
+        const img = new Image();
+        img.src = op.dataUrl;
+        if (img.complete) {
+          ctx.drawImage(img, op.pos[0], op.pos[1]);
+        } else {
+          img.onload = () => {
+            ctx.drawImage(img, op.pos[0], op.pos[1]);
+            pygameFlip();
+          };
+        }
+      }
+      ctx.restore();
+    }
+
+    function pygameFlip() {
+      const canvas = document.getElementById("pygame-canvas");
+      const offscreen = window.__pygameState.offscreenCanvas;
+      if (!canvas || !offscreen) return;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(offscreen, 0, 0);
+    }
+
+    function pygameMeasureText(text, fontStr) {
+      const canvas = document.getElementById("pygame-canvas");
+      const ctx = canvas.getContext("2d");
+      ctx.save();
+      ctx.font = fontStr;
+      const metrics = ctx.measureText(text);
+      ctx.restore();
+      const sizeMatch = fontStr.match(/(\d+)px/);
+      const height = sizeMatch ? Math.ceil(parseInt(sizeMatch[1], 10) * 1.2) : 20;
+      return JSON.stringify([Math.ceil(metrics.width), height]);
+    }
+
+    function pygamePollEvents() {
+      const events = window.__pygameState.eventQueue.splice(0);
+      if (window.__pygameState.stopRequested) {
+        events.push({ type: "QUIT" });
+      }
+      return JSON.stringify(events);
+    }
+
+    function pygameGetPressedKeys() {
+      return JSON.stringify(window.__pygameState.pressedKeys);
+    }
+
+    function pygameGetMouseState() {
+      return JSON.stringify({
+        pos: window.__pygameState.mousePos,
+        buttons: window.__pygameState.mouseButtons
+      });
+    }
+
+    function pygameIsStopped() {
+      return !!window.__pygameState.stopRequested;
+    }
+
+    function pygameSleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+    }
+
+    window.__turtleState = {
+      active: false,
+      bgColor: "#ffffff",
+      inkCanvas: null,
+      inkCtx: null
+    };
+
+    function turtleInit(width, height, bgColor) {
+      const w = width || 500;
+      const h = height || 400;
+      showPygameCanvas(w, h);
+      setPygameCaption("Turtle Graphics");
+      window.__turtleState.active = true;
+      window.__turtleState.bgColor = bgColor || "#ffffff";
+
+      if (!window.__turtleState.inkCanvas) {
+        window.__turtleState.inkCanvas = document.createElement("canvas");
+      }
+      window.__turtleState.inkCanvas.width = w;
+      window.__turtleState.inkCanvas.height = h;
+      window.__turtleState.inkCtx = window.__turtleState.inkCanvas.getContext("2d");
+      window.__turtleState.inkCtx.clearRect(0, 0, w, h);
+
+      turtleRenderFrame("[]");
+    }
+
+    function turtleSetBg(color) {
+      window.__turtleState.bgColor = color || "#ffffff";
+    }
+
+    function turtleClearInk() {
+      const ink = window.__turtleState.inkCanvas;
+      const ctx = window.__turtleState.inkCtx;
+      if (ink && ctx) {
+        ctx.clearRect(0, 0, ink.width, ink.height);
+      }
+    }
+
+    function turtleToCanvasX(tx, w) {
+      return (w / 2) + tx;
+    }
+
+    function turtleToCanvasY(ty, h) {
+      return (h / 2) - ty;
+    }
+
+    function turtleDrawInk(opJson) {
+      const ink = window.__turtleState.inkCanvas;
+      const ctx = window.__turtleState.inkCtx;
+      if (!ink || !ctx) return;
+      const op = JSON.parse(opJson);
+      const w = ink.width;
+      const h = ink.height;
+
+      ctx.save();
+      if (op.type === "line") {
+        ctx.beginPath();
+        ctx.moveTo(turtleToCanvasX(op.x1, w), turtleToCanvasY(op.y1, h));
+        ctx.lineTo(turtleToCanvasX(op.x2, w), turtleToCanvasY(op.y2, h));
+        ctx.strokeStyle = op.color || "#000000";
+        ctx.lineWidth = op.width || 1;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      } else if (op.type === "fill_poly") {
+        if (op.points && op.points.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(turtleToCanvasX(op.points[0][0], w), turtleToCanvasY(op.points[0][1], h));
+          for (let i = 1; i < op.points.length; i++) {
+            ctx.lineTo(turtleToCanvasX(op.points[i][0], w), turtleToCanvasY(op.points[i][1], h));
+          }
+          ctx.closePath();
+          ctx.fillStyle = op.color || "#000000";
+          ctx.fill();
+        }
+      } else if (op.type === "dot") {
+        ctx.beginPath();
+        ctx.arc(turtleToCanvasX(op.x, w), turtleToCanvasY(op.y, h), op.radius || 2, 0, Math.PI * 2);
+        ctx.fillStyle = op.color || "#000000";
+        ctx.fill();
+      } else if (op.type === "write") {
+        ctx.font = op.font || "14px Arial";
+        ctx.fillStyle = op.color || "#000000";
+        ctx.textAlign = op.align || "left";
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(String(op.text), turtleToCanvasX(op.x, w), turtleToCanvasY(op.y, h));
+      } else if (op.type === "stamp") {
+        drawTurtleSpriteOnCtx(ctx, op.turtle, w, h);
+      }
+      ctx.restore();
+    }
+
+    function drawTurtleSpriteOnCtx(ctx, t, w, h) {
+      if (!t || !t.visible) return;
+      const cx = turtleToCanvasX(t.x, w);
+      const cy = turtleToCanvasY(t.y, h);
+      const rad = -(t.heading * Math.PI) / 180;
+      const sx = t.stretchWid || 1;
+      const sy = t.stretchLen || 1;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rad);
+      ctx.scale(sy, sx);
+
+      ctx.fillStyle = t.fillColor || "#000000";
+      ctx.strokeStyle = t.penColor || "#000000";
+      ctx.lineWidth = Math.max(1, t.outline || 1);
+
+      const shape = t.shape || "classic";
+      if (shape === "turtle") {
+        // Flippers
+        ctx.beginPath();
+        ctx.ellipse(4, -7, 3, 2, 0.5, 0, Math.PI * 2);
+        ctx.ellipse(4, 7, 3, 2, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(-5, -7, 3, 2, -0.5, 0, Math.PI * 2);
+        ctx.ellipse(-5, 7, 3, 2, 0.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Head
+        ctx.beginPath();
+        ctx.arc(10, 0, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        // Tail
+        ctx.beginPath();
+        ctx.moveTo(-8, -2);
+        ctx.lineTo(-12, 0);
+        ctx.lineTo(-8, 2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Shell
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 8, 6.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (shape === "circle") {
+        ctx.beginPath();
+        ctx.arc(0, 0, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (shape === "square") {
+        ctx.beginPath();
+        ctx.rect(-7, -7, 14, 14);
+        ctx.fill();
+        ctx.stroke();
+      } else if (shape === "triangle") {
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(-7, -7);
+        ctx.lineTo(-7, 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else if (shape === "arrow") {
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-6, -6);
+        ctx.lineTo(-6, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        // "classic" turtle pointer
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(-7, -5);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(-7, 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function turtleRenderFrame(turtlesJson) {
+      const offscreen = window.__pygameState.offscreenCanvas;
+      const offCtx = window.__pygameState.offscreenCtx;
+      const ink = window.__turtleState.inkCanvas;
+      if (!offscreen || !offCtx) return;
+
+      const w = offscreen.width;
+      const h = offscreen.height;
+
+      // 1. Background color
+      offCtx.fillStyle = window.__turtleState.bgColor || "#ffffff";
+      offCtx.fillRect(0, 0, w, h);
+
+      // 2. Persistent turtle paths & stamps layer
+      if (ink) {
+        offCtx.drawImage(ink, 0, 0);
+      }
+
+      // 3. Active turtle sprites on top
+      const turtles = JSON.parse(turtlesJson || "[]");
+      for (const t of turtles) {
+        drawTurtleSpriteOnCtx(offCtx, t, w, h);
+      }
+
+      // 4. Present to visible canvas
+      pygameFlip();
+    }
+
+    function turtleScreenToTurtleCoords(canvasX, canvasY) {
+      const canvas = document.getElementById("pygame-canvas");
+      const w = canvas ? canvas.width : 500;
+      const h = canvas ? canvas.height : 400;
+      return JSON.stringify([canvasX - (w / 2), (h / 2) - canvasY]);
+    }
+
+    window.turtleBridge = {
+      init: turtleInit,
+      setBg: turtleSetBg,
+      clearInk: turtleClearInk,
+      drawInk: turtleDrawInk,
+      renderFrame: turtleRenderFrame,
+      toTurtleCoords: turtleScreenToTurtleCoords
+    };
+
+
+    function showPlotImage(dataUrl, caption) {
+      const container = document.getElementById("plot-container");
+      const img = document.getElementById("plot-output-img");
+      const cap = document.getElementById("plot-caption");
+      const hideBtn = document.getElementById("hide-plot-btn");
+      if (img) img.src = dataUrl;
+      if (cap) cap.textContent = caption || "Plot / Image Output";
+      if (container) container.style.display = "flex";
+      if (hideBtn) hideBtn.style.display = "inline-block";
+    }
+
+    function hidePlotWindow() {
+      const container = document.getElementById("plot-container");
+      const hideBtn = document.getElementById("hide-plot-btn");
+      if (container) container.style.display = "none";
+      if (hideBtn) hideBtn.style.display = "none";
+    }
+
+    function downloadPlotImage() {
+      const img = document.getElementById("plot-output-img");
+      if (!img || !img.src) return;
+      const a = document.createElement("a");
+      a.href = img.src;
+      a.download = `${activeProject || "plot"}_output.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
+
+    function clearConsoleOutput() {
+      const outputDiv = document.getElementById("output");
+      if (outputDiv) outputDiv.textContent = "";
+    }
+
+    function copyConsoleOutput() {
+      const outputDiv = document.getElementById("output");
+      if (!outputDiv) return;
+      navigator.clipboard.writeText(outputDiv.textContent || "").then(() => {
+        const statusEl = document.getElementById("status");
+        const prev = statusEl.innerText;
+        statusEl.innerText = "Copied console output!";
+        setTimeout(() => { statusEl.innerText = prev; }, 1500);
+      });
+    }
+
+    function triggerFindReplace() {
+      editor.focus();
+      editor.execCommand("replace");
+    }
+
+    function toggleTracePanel() {
+      const tc = document.getElementById("trace-container");
+      if (!tc) return;
+      tc.style.display = tc.style.display === "none" ? "flex" : "none";
+    }
+
+    function updateTraceTable(varsJson) {
+      const tbody = document.getElementById("trace-tbody");
+      const countEl = document.getElementById("trace-count");
+      if (!tbody) return;
+      let rows = [];
+      try {
+        rows = JSON.parse(varsJson || "[]");
+      } catch (e) {}
+
+      if (countEl) {
+        countEl.textContent = `${rows.length} variable${rows.length === 1 ? "" : "s"}`;
+      }
+
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="3" style="opacity: 0.7;">No global variables recorded in this run.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = "";
+      rows.forEach((item) => {
+        const tr = document.createElement("tr");
+        const tdName = document.createElement("td");
+        tdName.className = "var-name";
+        tdName.textContent = item.name;
+
+        const tdType = document.createElement("td");
+        tdType.className = "var-type";
+        tdType.textContent = item.type;
+
+        const tdVal = document.createElement("td");
+        tdVal.className = "var-val";
+        tdVal.textContent = item.value;
+
+        tr.appendChild(tdName);
+        tr.appendChild(tdType);
+        tr.appendChild(tdVal);
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.plotBridge = {
+      showImage: showPlotImage,
+      hideImage: hidePlotWindow
+    };
+
+    // Tkinter DOM bridge
+    window.__tkState = {
+      widgets: {},
+      zCounter: 10,
+      eventQueue: []
+    };
+
+    function showTkWindow(width, height, title) {
+      const container = document.getElementById("tk-container");
+      const mount = document.getElementById("tk-root-mount");
+      const titleEl = document.getElementById("tk-window-title");
+      const hideBtn = document.getElementById("hide-tk-btn");
+      if (container) container.style.display = "flex";
+      if (hideBtn) hideBtn.style.display = "inline-block";
+      if (titleEl && title) titleEl.textContent = title;
+      if (mount) {
+        mount.innerHTML = "";
+        mount.style.width = (width || 300) + "px";
+        mount.style.height = (height || 200) + "px";
+        mount.style.backgroundColor = "#f0f0f0";
+      }
+      window.__tkState.widgets = {};
+      window.__tkState.zCounter = 10;
+      window.__tkState.eventQueue = [];
+    }
+
+    function hideTkWindow() {
+      const container = document.getElementById("tk-container");
+      const hideBtn = document.getElementById("hide-tk-btn");
+      if (container) container.style.display = "none";
+      if (hideBtn) hideBtn.style.display = "none";
+    }
+
+    function tkSetGeometry(width, height) {
+      const mount = document.getElementById("tk-root-mount");
+      if (mount) {
+        if (width) mount.style.width = width + "px";
+        if (height) mount.style.height = height + "px";
+      }
+    }
+
+    function tkSetTitle(title) {
+      const titleEl = document.getElementById("tk-window-title");
+      if (titleEl) titleEl.textContent = title;
+    }
+
+    function tkSetRootBg(color) {
+      const mount = document.getElementById("tk-root-mount");
+      if (mount && color) mount.style.backgroundColor = color;
+    }
+
+    function tkCreateWidget(id, parentId, wtype) {
+      const mount = document.getElementById("tk-root-mount");
+      const parent = parentId === "root" ? mount : window.__tkState.widgets[parentId];
+      if (!parent) return;
+
+      let el;
+      if (wtype === "Frame") {
+        el = document.createElement("div");
+        el.style.boxSizing = "border-box";
+        el.style.backgroundColor = "#f0f0f0";
+        el.style.position = "relative";
+      } else if (wtype === "Label") {
+        el = document.createElement("div");
+        el.style.boxSizing = "border-box";
+        el.style.display = "inline-block";
+        el.style.padding = "2px 4px";
+        el.style.whiteSpace = "pre-wrap";
+      } else if (wtype === "Button") {
+        el = document.createElement("button");
+        el.type = "button";
+        el.onclick = () => {
+          window.__tkState.eventQueue.push({ type: "command", id: id });
+        };
+      } else if (wtype === "Entry") {
+        el = document.createElement("input");
+        el.type = "text";
+        el.oninput = () => {
+          window.__tkState.eventQueue.push({ type: "var_sync", id: id, value: el.value });
+        };
+      } else if (wtype === "Text") {
+        el = document.createElement("textarea");
+        el.rows = 4;
+        el.cols = 25;
+      } else if (wtype === "Checkbutton" || wtype === "Radiobutton") {
+        el = document.createElement("label");
+        el.style.display = "inline-flex";
+        el.style.alignItems = "center";
+        el.style.gap = "5px";
+        el.style.cursor = "pointer";
+        const inp = document.createElement("input");
+        inp.type = wtype === "Checkbutton" ? "checkbox" : "radio";
+        const span = document.createElement("span");
+        el.appendChild(inp);
+        el.appendChild(span);
+        inp.onchange = () => {
+          window.__tkState.eventQueue.push({
+            type: "toggle",
+            id: id,
+            checked: inp.checked
+          });
+        };
+      } else if (wtype === "Canvas") {
+        el = document.createElement("canvas");
+        el.width = 200;
+        el.height = 150;
+        el.style.display = "block";
+      } else if (wtype === "Scale") {
+        el = document.createElement("input");
+        el.type = "range";
+        el.min = "0";
+        el.max = "100";
+        el.value = "0";
+        el.oninput = () => {
+          window.__tkState.eventQueue.push({ type: "scale_change", id: id, value: el.value });
+        };
+      } else {
+        el = document.createElement("div");
+      }
+
+      el.dataset.tkId = id;
+      el.dataset.tkType = wtype;
+      window.__tkState.widgets[id] = el;
+      // Do not attach to DOM until geometry manager (pack/grid/place) is called, just like real Tkinter
+    }
+
+    function tkConfigureWidget(id, optsJson) {
+      const el = window.__tkState.widgets[id];
+      if (!el) return;
+      const opts = JSON.parse(optsJson);
+      const wtype = el.dataset.tkType;
+
+      if (opts.text !== undefined) {
+        if (wtype === "Checkbutton" || wtype === "Radiobutton") {
+          el.querySelector("span").textContent = String(opts.text);
+        } else if (wtype !== "Entry" && wtype !== "Text") {
+          el.textContent = String(opts.text);
+        }
+      }
+      if (opts.bg !== undefined || opts.background !== undefined) {
+        const bg = opts.bg !== undefined ? opts.bg : opts.background;
+        el.style.backgroundColor = bg;
+      }
+      if (opts.fg !== undefined || opts.foreground !== undefined) {
+        const fg = opts.fg !== undefined ? opts.fg : opts.foreground;
+        el.style.color = fg;
+      }
+      if (opts.width !== undefined) {
+        if (wtype === "Canvas") {
+          el.width = parseInt(opts.width, 10);
+        } else if (wtype === "Entry" || wtype === "Button" || wtype === "Label") {
+          el.style.width = (parseInt(opts.width, 10) * 8.5) + "px";
+        } else {
+          el.style.width = opts.width + "px";
+        }
+      }
+      if (opts.height !== undefined) {
+        if (wtype === "Canvas") {
+          el.height = parseInt(opts.height, 10);
+        } else if (wtype === "Text") {
+          el.rows = parseInt(opts.height, 10);
+        } else if (wtype === "Button" || wtype === "Label") {
+          el.style.height = (parseInt(opts.height, 10) * 20) + "px";
+        } else {
+          el.style.height = opts.height + "px";
+        }
+      }
+      if (opts.font !== undefined) {
+        if (Array.isArray(opts.font)) {
+          const family = opts.font[0] || "Arial";
+          const size = opts.font[1] || 12;
+          const style = opts.font[2] || "";
+          el.style.fontFamily = family;
+          el.style.fontSize = size + "px";
+          if (String(style).includes("bold")) el.style.fontWeight = "bold";
+          if (String(style).includes("italic")) el.style.fontStyle = "italic";
+        } else {
+          el.style.font = String(opts.font);
+        }
+      }
+      if (opts.relief !== undefined) {
+        if (opts.relief === "solid") el.style.border = "1px solid #333";
+        else if (opts.relief === "raised") el.style.border = "2px outset #ccc";
+        else if (opts.relief === "sunken") el.style.border = "2px inset #ccc";
+        else if (opts.relief === "flat") el.style.border = "none";
+      }
+      if (opts.bd !== undefined || opts.borderwidth !== undefined) {
+        const bw = opts.bd !== undefined ? opts.bd : opts.borderwidth;
+        el.style.borderWidth = bw + "px";
+        if (!el.style.borderStyle) el.style.borderStyle = "solid";
+      }
+      if (opts.padx !== undefined) {
+        el.style.paddingLeft = opts.padx + "px";
+        el.style.paddingRight = opts.padx + "px";
+      }
+      if (opts.pady !== undefined) {
+        el.style.paddingTop = opts.pady + "px";
+        el.style.paddingBottom = opts.pady + "px";
+      }
+      if (opts.state !== undefined) {
+        const disabled = opts.state === "disabled";
+        if (wtype === "Checkbutton" || wtype === "Radiobutton") {
+          el.querySelector("input").disabled = disabled;
+        } else {
+          el.disabled = disabled;
+        }
+      }
+      if (opts.show !== undefined && wtype === "Entry") {
+        el.type = opts.show ? "password" : "text";
+      }
+      if (wtype === "Scale") {
+        if (opts.from_ !== undefined) el.min = String(opts.from_);
+        if (opts.to !== undefined) el.max = String(opts.to);
+        if (opts.resolution !== undefined) el.step = String(opts.resolution);
+      }
+    }
+
+    function tkLayoutWidget(id, parentId, mode, optsJson) {
+      const el = window.__tkState.widgets[id];
+      const mount = document.getElementById("tk-root-mount");
+      const parent = parentId === "root" ? mount : window.__tkState.widgets[parentId];
+      if (!el || !parent) return;
+      const opts = JSON.parse(optsJson);
+
+      if (!el.parentElement) {
+        parent.appendChild(el);
+      }
+      el.style.display = "";
+
+      if (opts.padx !== undefined) {
+        el.style.marginLeft = opts.padx + "px";
+        el.style.marginRight = opts.padx + "px";
+      }
+      if (opts.pady !== undefined) {
+        el.style.marginTop = opts.pady + "px";
+        el.style.marginBottom = opts.pady + "px";
+      }
+
+      if (mode === "pack") {
+        if (!parent.style.display || parent.style.display === "block") {
+          parent.style.display = "flex";
+          parent.style.flexDirection = "column";
+          parent.style.alignItems = "center";
+        }
+        const side = opts.side || "top";
+        if (side === "left" || side === "right") {
+          parent.style.flexDirection = "row";
+        }
+        if (opts.fill === "x" || opts.fill === "both") {
+          el.style.width = "100%";
+        }
+        if (opts.expand || opts.fill === "y" || opts.fill === "both") {
+          el.style.flex = "1";
+        }
+      } else if (mode === "grid") {
+        parent.style.display = "grid";
+        const r = (opts.row || 0) + 1;
+        const c = (opts.column || 0) + 1;
+        const rs = opts.rowspan || 1;
+        const cs = opts.columnspan || 1;
+        el.style.gridRow = `${r} / span ${rs}`;
+        el.style.gridColumn = `${c} / span ${cs}`;
+
+        // Make grid tracks expand when sticky is used (critical for stacked tkraise frames!)
+        const sticky = String(opts.sticky || "").toLowerCase();
+        if (sticky.includes("n") && sticky.includes("s")) {
+          el.style.alignSelf = "stretch";
+          el.style.height = "100%";
+          parent.style.gridTemplateRows = "1fr";
+        }
+        if (sticky.includes("e") && sticky.includes("w")) {
+          el.style.justifySelf = "stretch";
+          el.style.width = "100%";
+          parent.style.gridTemplateColumns = "1fr";
+        }
+      } else if (mode === "place") {
+        el.style.position = "absolute";
+        if (opts.x !== undefined) el.style.left = opts.x + "px";
+        if (opts.y !== undefined) el.style.top = opts.y + "px";
+        if (opts.relx !== undefined) el.style.left = (opts.relx * 100) + "%";
+        if (opts.rely !== undefined) el.style.top = (opts.rely * 100) + "%";
+        if (opts.relwidth !== undefined) el.style.width = (opts.relwidth * 100) + "%";
+        if (opts.relheight !== undefined) el.style.height = (opts.relheight * 100) + "%";
+      }
+    }
+
+    function tkForgetWidget(id) {
+      const el = window.__tkState.widgets[id];
+      if (el) el.style.display = "none";
+    }
+
+    function tkRaiseWidget(id) {
+      const el = window.__tkState.widgets[id];
+      if (!el) return;
+      window.__tkState.zCounter += 1;
+      el.style.zIndex = String(window.__tkState.zCounter);
+      if (getComputedStyle(el).position === "static") {
+        el.style.position = "relative";
+      }
+    }
+
+    function tkLowerWidget(id) {
+      const el = window.__tkState.widgets[id];
+      if (!el) return;
+      el.style.zIndex = "1";
+    }
+
+    function tkEntryGet(id) {
+      const el = window.__tkState.widgets[id];
+      return el ? (el.value || "") : "";
+    }
+
+    function tkEntrySet(id, val) {
+      const el = window.__tkState.widgets[id];
+      if (el) el.value = String(val);
+    }
+
+    function tkSetChecked(id, checked) {
+      const el = window.__tkState.widgets[id];
+      if (!el) return;
+      const inp = el.querySelector("input");
+      if (inp) inp.checked = !!checked;
+    }
+
+    function tkCanvasOp(id, opJson) {
+      const el = window.__tkState.widgets[id];
+      if (!el || el.tagName !== "CANVAS") return;
+      const ctx = el.getContext("2d");
+      const op = JSON.parse(opJson);
+      ctx.save();
+      if (op.type === "rect") {
+        if (op.fill) { ctx.fillStyle = op.fill; ctx.fillRect(op.x1, op.y1, op.x2 - op.x1, op.y2 - op.y1); }
+        if (op.outline !== "") { ctx.strokeStyle = op.outline || "#000"; ctx.lineWidth = op.width || 1; ctx.strokeRect(op.x1, op.y1, op.x2 - op.x1, op.y2 - op.y1); }
+      } else if (op.type === "oval") {
+        const cx = (op.x1 + op.x2) / 2, cy = (op.y1 + op.y2) / 2;
+        const rx = Math.abs(op.x2 - op.x1) / 2, ry = Math.abs(op.y2 - op.y1) / 2;
+        ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        if (op.fill) { ctx.fillStyle = op.fill; ctx.fill(); }
+        if (op.outline !== "") { ctx.strokeStyle = op.outline || "#000"; ctx.lineWidth = op.width || 1; ctx.stroke(); }
+      } else if (op.type === "line") {
+        ctx.beginPath(); ctx.moveTo(op.x1, op.y1); ctx.lineTo(op.x2, op.y2);
+        ctx.strokeStyle = op.fill || "#000"; ctx.lineWidth = op.width || 1; ctx.stroke();
+      } else if (op.type === "text") {
+        ctx.font = op.font || "14px Arial"; ctx.fillStyle = op.fill || "#000";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(op.text, op.x, op.y);
+      } else if (op.type === "clear") {
+        ctx.clearRect(0, 0, el.width, el.height);
+      }
+      ctx.restore();
+    }
+
+    function tkPollEvents() {
+      return JSON.stringify(window.__tkState.eventQueue.splice(0));
+    }
+
+    window.tkBridge = {
+      showWindow: showTkWindow,
+      hideWindow: hideTkWindow,
+      setGeometry: tkSetGeometry,
+      setTitle: tkSetTitle,
+      setRootBg: tkSetRootBg,
+      createWidget: tkCreateWidget,
+      configureWidget: tkConfigureWidget,
+      layoutWidget: tkLayoutWidget,
+      forgetWidget: tkForgetWidget,
+      raiseWidget: tkRaiseWidget,
+      lowerWidget: tkLowerWidget,
+      entryGet: tkEntryGet,
+      entrySet: tkEntrySet,
+      setChecked: tkSetChecked,
+      canvasOp: tkCanvasOp,
+      pollEvents: tkPollEvents
+    };
+
+    window.pygameBridge = {
+      showCanvas: showPygameCanvas,
+      hideCanvas: hidePygameCanvas,
+      setCaption: setPygameCaption,
+      drawOp: pygameDrawOp,
+      flip: pygameFlip,
+      measureText: pygameMeasureText,
+      pollEvents: pygamePollEvents,
+      getPressedKeys: pygameGetPressedKeys,
+      getMouseState: pygameGetMouseState,
+      isStopped: pygameIsStopped,
+      sleep: pygameSleep
+    };
+
+    function stopCode() {
+      window.__pygameState.stopRequested = true;
+      window.__pygameState.eventQueue.push({ type: "QUIT" });
+      if (window.__debugState.paused && window.__debugState.resumeResolver) {
+        window.__debugState.paused = false;
+        window.__debugState.stepMode = false;
+        setDebugControlsVisible(false);
+        clearDebugHighlight();
+        const resolve = window.__debugState.resumeResolver;
+        window.__debugState.resumeResolver = null;
+        resolve();
+      }
+      const stopBtn = document.getElementById("stop-btn");
+      if (stopBtn) stopBtn.disabled = true;
+    }
+
+    function normalizePythonIndentation(code) {
+      return code.split("\n").map(line => {
+        let col = 0;
+        let i = 0;
+        while (i < line.length) {
+          if (line[i] === " ") {
+            col += 1;
+            i += 1;
+          } else if (line[i] === "\t") {
+            const spacesToAdd = 4 - (col % 4);
+            col += spacesToAdd;
+            i += 1;
+          } else {
+            break;
+          }
+        }
+        return " ".repeat(col) + line.slice(i);
+      }).join("\n");
+    }
 
     function updateRunButtonState() {
       const runBtn = document.getElementById("run-btn");
+      const stopBtn = document.getElementById("stop-btn");
       const isPythonFile = activeFile.toLowerCase().endsWith(".py");
-      runBtn.disabled = !(isPyodideReady && isPythonFile);
+      runBtn.disabled = !(isPyodideReady && isPythonFile && !isCodeRunning);
+      if (stopBtn) {
+        stopBtn.style.display = isCodeRunning ? "inline-block" : "none";
+        stopBtn.disabled = false;
+      }
     }
+
+    const pythonKeywordsAndBuiltins = [
+      "print", "input", "len", "type", "int", "float", "str", "range",
+      "append", "pop", "strip", "upper", "lower", "title",
+      "def", "class", "import", "return", "if", "elif", "else",
+      "while", "for", "in", "True", "False", "not", "and", "or",
+      "pygame", "display", "set_mode", "set_caption", "flip", "update",
+      "event", "get", "QUIT", "KEYDOWN", "KEYUP", "MOUSEBUTTONDOWN",
+      "draw", "rect", "circle", "line", "ellipse", "polygon", "fill",
+      "time", "Clock", "tick", "delay", "font", "SysFont", "Font", "render", "blit",
+      "K_LEFT", "K_RIGHT", "K_UP", "K_DOWN", "K_SPACE", "K_w", "K_a", "K_s", "K_d",
+      "turtle", "Turtle", "Screen", "forward", "fd", "backward", "bk", "back",
+      "right", "rt", "left", "lt", "goto", "setpos", "setposition", "setx", "sety",
+      "setheading", "seth", "home", "circle", "dot", "stamp", "clearstamps",
+      "penup", "pu", "up", "pendown", "pd", "down", "pensize", "width",
+      "pencolor", "fillcolor", "color", "begin_fill", "end_fill", "bgcolor",
+      "shape", "shapesize", "showturtle", "st", "hideturtle", "ht", "speed",
+      "tracer", "update", "clear", "reset", "write", "done", "mainloop",
+      "onclick", "onkey", "onkeypress", "onkeyrelease", "listen", "xcor", "ycor", "heading"
+    ];
+
+    const isInitiallyLight = document.body.classList.contains("light-mode");
 
     const editor = CodeMirror.fromTextArea(document.getElementById("code-editor"), {
       mode: "python",
-      theme: "dracula",
+      theme: isInitiallyLight ? "default" : "dracula",
       lineNumbers: true,
+      gutters: ["CodeMirror-linenumbers", "breakpoints"],
       indentUnit: 4,
       tabSize: 4,
       indentWithTabs: false,
+      autoCloseBrackets: {
+        pairs: "()[]{}''\"\"",
+        triples: "\"'",
+        explode: "()[]{}"
+      },
       extraKeys: {
-    "Ctrl-/": "toggleComment",
-    "Cmd-/": "toggleComment"
-  }
+        "Tab": function(cm) {
+          if (cm.somethingSelected()) {
+            cm.indentSelection("add");
+          } else {
+            const spaces = Array(cm.getOption("indentUnit") + 1).join(" ");
+            cm.replaceSelection(spaces, "end", "+input");
+          }
+        },
+        "Shift-Tab": function(cm) {
+          cm.indentSelection("subtract");
+        },
+        "Ctrl-/": "toggleComment",
+        "Cmd-/": "toggleComment",
+        "Ctrl-Space": "autocomplete",
+        "Ctrl-H": function(cm) {
+          if (!isEssentialsMode()) cm.execCommand("replace");
+        },
+        "Cmd-Option-F": function(cm) {
+          if (!isEssentialsMode()) cm.execCommand("replace");
+        }
+      },
+      hintOptions: {
+        completeSingle: false,
+        hint: function(cm, options) {
+          const cur = cm.getCursor();
+          const token = cm.getTokenAt(cur);
+          const start = token.start;
+          const end = cur.ch;
+          const line = cur.line;
+          const word = token.string.trim();
+
+          const anywordList = CodeMirror.hint.anyword(cm, options);
+          const suggestions = anywordList ? anywordList.list : [];
+
+          const combined = new Set([...pythonKeywordsAndBuiltins, ...suggestions]);
+
+          const list = Array.from(combined).filter(item => {
+            return item.toLowerCase().startsWith(word.toLowerCase());
+          });
+
+          return {
+            list: list,
+            from: CodeMirror.Pos(line, start),
+            to: CodeMirror.Pos(line, end)
+          };
+        }
+      }
     });
 
-    /* Resizable Panes Logic */
+    // --- Visual Breakpoints & Line-by-Line Step Debugger ---
+    let projectBreakpoints = {}; // { "Demo/main.py": Set([3, 7]) }
+    window.__debugState = {
+      paused: false,
+      stepMode: false,
+      activeLine: null,
+      resumeResolver: null
+    };
+
+    function getBpKey() {
+      return `${activeProject}/${activeFile}`;
+    }
+
+    function getActiveBreakpointSet() {
+      const key = getBpKey();
+      if (!projectBreakpoints[key]) {
+        projectBreakpoints[key] = new Set();
+      }
+      return projectBreakpoints[key];
+    }
+
+    function makeBreakpointMarker() {
+      const marker = document.createElement("div");
+      marker.className = "bp-marker";
+      marker.textContent = "●";
+      return marker;
+    }
+
+    function updateClearBpButton() {
+      const btn = document.getElementById("clear-bp-btn");
+      if (!btn) return;
+      const bps = getActiveBreakpointSet();
+      btn.style.display = bps.size > 0 ? "inline-block" : "none";
+    }
+
+    function toggleBreakpoint(lineZeroBased) {
+      if (isEssentialsMode()) return;
+      if (!activeFile.toLowerCase().endsWith(".py")) return;
+      const lineNum = lineZeroBased + 1;
+      const bps = getActiveBreakpointSet();
+      const info = editor.lineInfo(lineZeroBased);
+      if (!info) return;
+
+      if (bps.has(lineNum)) {
+        bps.delete(lineNum);
+        editor.setGutterMarker(lineZeroBased, "breakpoints", null);
+        editor.removeLineClass(lineZeroBased, "background", "bp-line-bg");
+      } else {
+        bps.add(lineNum);
+        editor.setGutterMarker(lineZeroBased, "breakpoints", makeBreakpointMarker());
+        editor.addLineClass(lineZeroBased, "background", "bp-line-bg");
+      }
+      updateClearBpButton();
+    }
+
+    function restoreBreakpointsInEditor() {
+      const lineCount = editor.lineCount();
+      const bps = getActiveBreakpointSet();
+      for (let i = 0; i < lineCount; i++) {
+        const lineNum = i + 1;
+        if (bps.has(lineNum)) {
+          editor.setGutterMarker(i, "breakpoints", makeBreakpointMarker());
+          editor.addLineClass(i, "background", "bp-line-bg");
+        } else {
+          editor.setGutterMarker(i, "breakpoints", null);
+          editor.removeLineClass(i, "background", "bp-line-bg");
+        }
+      }
+      updateClearBpButton();
+    }
+
+    function clearAllBreakpoints() {
+      const bps = getActiveBreakpointSet();
+      bps.clear();
+      restoreBreakpointsInEditor();
+    }
+
+    function highlightDebugLine(lineNum) {
+      clearDebugHighlight();
+      if (lineNum && lineNum >= 1 && lineNum <= editor.lineCount()) {
+        window.__debugState.activeLine = lineNum - 1;
+        editor.addLineClass(lineNum - 1, "background", "debug-active-line");
+        editor.scrollIntoView({ line: lineNum - 1, ch: 0 }, 80);
+      }
+    }
+
+    function clearDebugHighlight() {
+      if (window.__debugState.activeLine !== null) {
+        try {
+          editor.removeLineClass(window.__debugState.activeLine, "background", "debug-active-line");
+        } catch (e) {}
+        window.__debugState.activeLine = null;
+      }
+    }
+
+    function setDebugControlsVisible(visible) {
+      const stepBtn = document.getElementById("step-btn");
+      const contBtn = document.getElementById("continue-btn");
+      if (stepBtn) stepBtn.style.display = visible ? "inline-block" : "none";
+      if (contBtn) contBtn.style.display = visible ? "inline-block" : "none";
+    }
+
+    function debugStep() {
+      if (!window.__debugState.paused || !window.__debugState.resumeResolver) return;
+      window.__debugState.stepMode = true;
+      window.__debugState.paused = false;
+      setDebugControlsVisible(false);
+      const resolve = window.__debugState.resumeResolver;
+      window.__debugState.resumeResolver = null;
+      resolve();
+    }
+
+    function debugContinue() {
+      if (!window.__debugState.paused || !window.__debugState.resumeResolver) return;
+      window.__debugState.stepMode = false;
+      window.__debugState.paused = false;
+      setDebugControlsVisible(false);
+      clearDebugHighlight();
+      const resolve = window.__debugState.resumeResolver;
+      window.__debugState.resumeResolver = null;
+      resolve();
+    }
+
+    window.debugBridge = {
+      shouldPause: function(lineNum) {
+        if (window.__pygameState.stopRequested) return false;
+        const bps = getActiveBreakpointSet();
+        return window.__debugState.stepMode || bps.has(lineNum);
+      },
+      pauseAtLine: function(lineNum, varsJson) {
+        return new Promise((resolve) => {
+          window.__debugState.paused = true;
+          window.__debugState.resumeResolver = resolve;
+          highlightDebugLine(lineNum);
+          updateTraceTable(varsJson);
+
+          // Automatically open Variable Watcher so students see values updating live
+          const tc = document.getElementById("trace-container");
+          if (tc && tc.style.display === "none") {
+            tc.style.display = "flex";
+          }
+
+          const statusEl = document.getElementById("status");
+          if (statusEl) {
+            statusEl.innerText = `Paused at line ${lineNum}`;
+            statusEl.dataset.state = "loading";
+            updateStatusColor(statusEl, "loading");
+          }
+          setDebugControlsVisible(true);
+        });
+      }
+    };
+
+    editor.on("gutterClick", function(cm, line, gutter) {
+      if (isEssentialsMode()) return;
+      if (gutter === "CodeMirror-linenumbers" || gutter === "breakpoints") {
+        toggleBreakpoint(line);
+      }
+    });
+
+    document.addEventListener("keydown", function(e) {
+      if (!window.__debugState.paused) return;
+      if (e.key === "F10") {
+        e.preventDefault();
+        debugStep();
+      } else if (e.key === "F8") {
+        e.preventDefault();
+        debugContinue();
+      }
+    });
+
+    function updateStatusColor(statusEl, state) {
+      const isLight = document.body.classList.contains("light-mode");
+      if (state === "ready") {
+        statusEl.style.color = isLight ? "#198754" : "#50fa7b";
+      } else if (state === "error") {
+        statusEl.style.color = isLight ? "#dc3545" : "#ff5555";
+      } else {
+        statusEl.style.color = isLight ? "#b45309" : "#f1fa8c";
+      }
+    }
+
+    function applyThemeUI() {
+      const isLight = document.body.classList.contains("light-mode");
+      const toggleBtn = document.getElementById("theme-toggle-btn");
+      if (toggleBtn) {
+        toggleBtn.textContent = isLight ? "🌙 Dark Mode" : "☀️ Light Mode";
+      }
+      editor.setOption("theme", isLight ? "default" : "dracula");
+
+      const statusEl = document.getElementById("status");
+      if (statusEl) {
+        const state = statusEl.dataset.state || "loading";
+        updateStatusColor(statusEl, state);
+      }
+    }
+
+    function isEssentialsMode() {
+      return document.body.classList.contains("essentials-mode");
+    }
+
+    function applyIdeModeUI() {
+      const essentials = isEssentialsMode();
+      const modeBtn = document.getElementById("mode-toggle-btn");
+      if (modeBtn) {
+        modeBtn.textContent = essentials ? "🛠️ Full Tools" : "🎯 Essentials Mode";
+        modeBtn.title = essentials
+          ? "Switch to Full Tools (Breakpoints, Replace, Variables, Copy/Clear)"
+          : "Switch to Essentials Mode (Clean student workspace)";
+      }
+
+      editor.setOption("gutters", essentials
+        ? ["CodeMirror-linenumbers"]
+        : ["CodeMirror-linenumbers", "breakpoints"]
+      );
+
+      if (essentials) {
+        // Clear all breakpoints across projects so hidden breakpoints never pause execution
+        projectBreakpoints = {};
+        restoreBreakpointsInEditor();
+
+        // Hide Variable Watcher drawer if currently open
+        const tc = document.getElementById("trace-container");
+        if (tc) tc.style.display = "none";
+      } else {
+        restoreBreakpointsInEditor();
+      }
+
+      editor.refresh();
+    }
+
+    function toggleIdeMode() {
+      document.body.classList.toggle("essentials-mode");
+      applyIdeModeUI();
+    }
+
+    function toggleTheme() {
+      document.body.classList.toggle("light-mode");
+      applyThemeUI();
+    }
+
+    applyThemeUI();
+    applyIdeModeUI();
+    initPygameCanvasEvents();
+
+    editor.on("beforeChange", function(cm, change) {
+      if (activeFile.toLowerCase().endsWith(".py") && change.text && change.text.some(line => line.includes("\t"))) {
+        const normalizedLines = change.text.map(line => line.replace(/\t/g, "    "));
+        change.update(change.from, change.to, normalizedLines, change.origin);
+      }
+    });
+
+    function changeFontSize(target, delta) {
+      if (target === 'editor') {
+        editorFontSize = Math.max(8, Math.min(40, editorFontSize + delta));
+        const cmElement = editor.getWrapperElement();
+        cmElement.style.fontSize = editorFontSize + 'px';
+        editor.refresh();
+      } else if (target === 'output') {
+        outputFontSize = Math.max(8, Math.min(40, outputFontSize + delta));
+        const outputDiv = document.getElementById('output');
+        outputDiv.style.fontSize = outputFontSize + 'px';
+      }
+    }
+
+    editor.on("inputRead", function(cm, change) {
+      if (change.text[0] && change.text[0].match(/[a-zA-Z]/)) {
+        cm.showHint({completeSingle: false});
+      }
+    });
+
     function initResizers() {
       const resizer1 = document.getElementById("resizer-1");
       const resizer2 = document.getElementById("resizer-2");
@@ -634,6 +2608,10 @@
     try {
       const container = document.getElementById("embedded-projects");
       projects = JSON.parse(container.textContent);
+      // collapse all upon opening
+      Object.keys(projects).forEach(projName => {
+        collapsedFolders[projName] = true;
+      });
       
       const firstProj = Object.keys(projects)[0];
       if (firstProj) {
@@ -670,6 +2648,7 @@
       activeFile = "main.py";
 
       editor.setValue(projects[activeProject][activeFile]);
+      editor.clearHistory();
       renderSidebar();
       updateHeader();
       updateRunButtonState();
@@ -699,69 +2678,176 @@
       switchFile(targetProject, fileName);
     }
 
-    function renameFolder(oldName) {
-      const newName = prompt(`Rename folder '${oldName}' to:`, oldName);
-      if (!newName || newName.trim() === oldName) return;
-
-      const cleanName = newName.trim().replace(/[^a-zA-Z0-9_\-]/g, "");
-      if (!cleanName) {
-        alert("Invalid folder name.");
+    function triggerFileUpload() {
+      if (!projects[activeProject]) {
+        alert("Please select or create a folder first.");
         return;
       }
-
-      if (projects[cleanName]) {
-        alert("A folder with this name already exists.");
-        return;
+      const input = document.getElementById("file-upload-input");
+      if (input) {
+        input.value = "";
+        input.click();
       }
+    }
 
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
+    async function handleFileUpload(event) {
+      const files = event.target.files;
+      if (!files || files.length === 0) return;
+
+      for (const file of Array.from(files)) {
+        const fileName = file.name;
+
+        // Handle .zip project bundle import
+        if (fileName.toLowerCase().endsWith(".zip") && window.JSZip) {
+          try {
+            const zip = await JSZip.loadAsync(file);
+            let baseFolderName = fileName.replace(/\.zip$/i, "").replace(/[^a-zA-Z0-9_\-]/g, "_") || "ImportedProject";
+            let folderName = baseFolderName;
+            let counter = 2;
+            while (projects[folderName]) {
+              folderName = `${baseFolderName}_${counter}`;
+              counter += 1;
+            }
+
+            const importedFiles = {};
+            const zipEntries = Object.values(zip.files).filter((entry) => !entry.dir);
+            for (const entry of zipEntries) {
+              const shortName = entry.name.split("/").pop();
+              if (!shortName || shortName.startsWith(".")) continue;
+              if (isImageFileName(shortName)) {
+                const b64 = await entry.async("base64");
+                const ext = shortName.toLowerCase().split(".").pop();
+                const mime = (ext === "jpg" || ext === "jpeg") ? "image/jpeg" : (ext === "gif" ? "image/gif" : "image/png");
+                importedFiles[shortName] = `data:${mime};base64,${b64}`;
+              } else {
+                importedFiles[shortName] = await entry.async("string");
+              }
+            }
+
+            if (Object.keys(importedFiles).length > 0) {
+              projects[folderName] = importedFiles;
+              collapsedFolders[folderName] = false;
+              const firstFile = importedFiles["main.py"] ? "main.py" : Object.keys(importedFiles)[0];
+              switchFile(folderName, firstFile);
+            }
+          } catch (err) {
+            alert("Could not extract ZIP file: " + err.message);
+          }
+          continue;
+        }
+
+        if (!projects[activeProject]) {
+          alert("Please select or create a folder first.");
+          return;
+        }
+
+        const targetProject = activeProject;
+        collapsedFolders[targetProject] = false;
+
+        await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            projects[targetProject][fileName] = e.target.result;
+            switchFile(targetProject, fileName);
+            resolve();
+          };
+          if (isImageFileName(fileName)) {
+            reader.readAsDataURL(file);
+          } else {
+            reader.readAsText(file);
+          }
+        });
+      }
+    }
+
+    async function downloadFolderAsZip(projName) {
+      if (!projects[projName]) return;
+      if (projName === activeProject && projects[activeProject][activeFile] !== undefined && !isImageFileName(activeFile)) {
         projects[activeProject][activeFile] = editor.getValue();
       }
+      if (!window.JSZip) {
+        alert("ZIP library still loading. Please try again in a moment.");
+        return;
+      }
+      const zip = new JSZip();
+      for (const [fname, content] of Object.entries(projects[projName])) {
+        if (isImageFileName(fname) && typeof content === "string" && content.startsWith("data:image/")) {
+          const b64 = content.split(",")[1] || "";
+          zip.file(fname, b64, { base64: true });
+        } else {
+          zip.file(fname, content);
+        }
+      }
+      const blob = await zip.generateAsync({ type: "blob" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${projName}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(a.href);
+    }
 
-      projects[cleanName] = projects[oldName];
-      delete projects[oldName];
+    function downloadSingleFile(projName, fileName) {
+      if (!projects[projName] || projects[projName][fileName] === undefined) return;
+      if (projName === activeProject && fileName === activeFile && !isImageFileName(fileName)) {
+        projects[projName][fileName] = editor.getValue();
+      }
+      const content = projects[projName][fileName];
+      const a = document.createElement("a");
+      if (isImageFileName(fileName) && typeof content === "string" && content.startsWith("data:image/")) {
+        a.href = content;
+      } else {
+        const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+        a.href = URL.createObjectURL(blob);
+      }
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+    }
 
-      collapsedFolders[cleanName] = collapsedFolders[oldName];
-      delete collapsedFolders[oldName];
+ function renameFolder(oldName) {
+      const n = prompt('New folder name:', oldName);
+      if (!n || !n.trim() || n === oldName) return;
+      const cleanName = n.trim();
+      if (projects[cleanName]) return alert('Already exists');
 
-      if (activeProject === oldName) {
-        activeProject = cleanName;
+      const updatedProjects = {};
+      for (const [k, v] of Object.entries(projects)) {
+        updatedProjects[k === oldName ? cleanName : k] = v;
+      }
+      projects = updatedProjects;
+
+      if (collapsedFolders[oldName] !== undefined) {
+        collapsedFolders[cleanName] = collapsedFolders[oldName];
+        delete collapsedFolders[oldName];
       }
 
+      if (activeProject === oldName) activeProject = cleanName;
+      renderSidebar();
+      updateHeader();
+    }
+
+    function renameFile(folder, oldName) {
+      const n = prompt('New file name:', oldName);
+      if (!n || !n.trim() || n === oldName) return;
+      const cleanName = n.trim();
+      if (projects[folder][cleanName] !== undefined) return alert('Already exists');
+
+      const updatedFiles = {};
+      for (const [k, v] of Object.entries(projects[folder])) {
+        updatedFiles[k === oldName ? cleanName : k] = v;
+      }
+      projects[folder] = updatedFiles;
+
+      if (activeProject === folder && activeFile === oldName) activeFile = cleanName;
       renderSidebar();
       updateHeader();
       updateRunButtonState();
     }
 
-    function renameFile(projectName, oldFileName) {
-      let newFileName = prompt(`Rename '${oldFileName}' to:`, oldFileName);
-      if (!newFileName || newFileName.trim() === oldFileName) return;
 
-      newFileName = newFileName.trim();
-      if (!newFileName.endsWith(".py") && !newFileName.includes(".")) {
-        newFileName += ".py";
-      }
-
-      if (projects[projectName][newFileName] !== undefined) {
-        alert("A file with this name already exists in this folder.");
-        return;
-      }
-
-      if (projectName === activeProject && oldFileName === activeFile) {
-        projects[activeProject][activeFile] = editor.getValue();
-      }
-
-      projects[projectName][newFileName] = projects[projectName][oldFileName];
-      delete projects[projectName][oldFileName];
-
-      if (projectName === activeProject && activeFile === oldFileName) {
-        activeFile = newFileName;
-      }
-
-      renderSidebar();
-      updateHeader();
-      updateRunButtonState();
-    }
 
     function deleteFolder(projName) {
       if (!confirm(`Are you sure you want to delete folder '${projName}' and all its files?`)) return;
@@ -773,11 +2859,14 @@
       if (remainingProjects.length > 0) {
         activeProject = remainingProjects[0];
         activeFile = Object.keys(projects[activeProject])[0] || "";
-        editor.setValue(projects[activeProject][activeFile] || "");
+        const initialContent = projects[activeProject][activeFile] || "";
+        editor.setValue(activeFile.toLowerCase().endsWith(".py") ? normalizePythonIndentation(initialContent) : initialContent);
+        editor.clearHistory();
       } else {
         activeProject = "";
         activeFile = "";
         editor.setValue("# No projects available.");
+        editor.clearHistory();
       }
 
       renderSidebar();
@@ -794,10 +2883,13 @@
         const remainingFiles = Object.keys(projects[projectName]);
         if (remainingFiles.length > 0) {
           activeFile = remainingFiles[0];
-          editor.setValue(projects[activeProject][activeFile]);
+          const content = projects[activeProject][activeFile];
+          editor.setValue(activeFile.toLowerCase().endsWith(".py") ? normalizePythonIndentation(content) : content);
+          editor.clearHistory();
         } else {
           activeFile = "";
           editor.setValue("# No files in this project.");
+          editor.clearHistory();
         }
       }
 
@@ -811,6 +2903,7 @@
       e.stopPropagation();
 
       const menu = document.getElementById("context-menu");
+      const ctxDownload = document.getElementById("ctx-download");
       const ctxRename = document.getElementById("ctx-rename");
       const ctxDelete = document.getElementById("ctx-delete");
 
@@ -819,9 +2912,13 @@
       menu.style.display = "flex";
 
       if (type === "folder") {
+        ctxDownload.textContent = "⬇️ Download Project (.zip)";
+        ctxDownload.onclick = () => { downloadFolderAsZip(projName); hideContextMenu(); };
         ctxRename.onclick = () => { renameFolder(projName); hideContextMenu(); };
         ctxDelete.onclick = () => { deleteFolder(projName); hideContextMenu(); };
       } else if (type === "file") {
+        ctxDownload.textContent = "⬇️ Download File";
+        ctxDownload.onclick = () => { downloadSingleFile(projName, fileName); hideContextMenu(); };
         ctxRename.onclick = () => { renameFile(projName, fileName); hideContextMenu(); };
         ctxDelete.onclick = () => { deleteFile(projName, fileName); hideContextMenu(); };
       }
@@ -836,6 +2933,25 @@
       renderSidebar();
     }
 
+    let draggedFolderName = null;
+
+    function reorderFolders(sourceName, targetName, insertAfter) {
+      if (!sourceName || !targetName || sourceName === targetName) return;
+      const entries = Object.entries(projects);
+      const sourceIndex = entries.findIndex(([k]) => k === sourceName);
+      if (sourceIndex === -1) return;
+
+      const [movedEntry] = entries.splice(sourceIndex, 1);
+      let targetIndex = entries.findIndex(([k]) => k === targetName);
+      if (targetIndex === -1) return;
+
+      if (insertAfter) targetIndex += 1;
+      entries.splice(targetIndex, 0, movedEntry);
+
+      projects = Object.fromEntries(entries);
+      renderSidebar();
+    }
+
     function renderSidebar() {
       const treeContainer = document.getElementById("sidebar-tree");
       treeContainer.innerHTML = "";
@@ -843,12 +2959,53 @@
       for (const [projName, files] of Object.entries(projects)) {
         const folderDiv = document.createElement("div");
         folderDiv.className = "folder-group";
+        folderDiv.dataset.projectName = projName;
 
         const isCollapsed = !!collapsedFolders[projName];
         const arrow = isCollapsed ? "▶" : "▼";
 
         const folderHeader = document.createElement("div");
         folderHeader.className = "folder-header";
+        folderHeader.draggable = true;
+
+        folderHeader.addEventListener("dragstart", (e) => {
+          draggedFolderName = projName;
+          folderDiv.classList.add("dragging");
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", projName);
+        });
+
+        folderHeader.addEventListener("dragend", () => {
+          draggedFolderName = null;
+          document.querySelectorAll(".folder-group").forEach((el) => {
+            el.classList.remove("dragging", "drag-over-top", "drag-over-bottom");
+          });
+        });
+
+        folderDiv.addEventListener("dragover", (e) => {
+          if (!draggedFolderName || draggedFolderName === projName) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "move";
+          const rect = folderDiv.getBoundingClientRect();
+          const isBelowMid = (e.clientY - rect.top) > (rect.height / 2);
+          folderDiv.classList.toggle("drag-over-top", !isBelowMid);
+          folderDiv.classList.toggle("drag-over-bottom", isBelowMid);
+        });
+
+        folderDiv.addEventListener("dragleave", (e) => {
+          if (!folderDiv.contains(e.relatedTarget)) {
+            folderDiv.classList.remove("drag-over-top", "drag-over-bottom");
+          }
+        });
+
+        folderDiv.addEventListener("drop", (e) => {
+          e.preventDefault();
+          const insertAfter = folderDiv.classList.contains("drag-over-bottom");
+          folderDiv.classList.remove("drag-over-top", "drag-over-bottom");
+          if (draggedFolderName && draggedFolderName !== projName) {
+            reorderFolders(draggedFolderName, projName, insertAfter);
+          }
+        });
         
         folderHeader.innerHTML = `
           <span class="folder-label">
@@ -925,14 +3082,18 @@
     }
 
     if (projects[activeProject] && projects[activeProject][activeFile]) {
-      editor.setValue(projects[activeProject][activeFile]);
+      const initialCode = projects[activeProject][activeFile];
+      const normalized = activeFile.toLowerCase().endsWith(".py") ? normalizePythonIndentation(initialCode) : initialCode;
+      projects[activeProject][activeFile] = normalized;
+      editor.setValue(normalized);
+      editor.clearHistory();
     }
     renderSidebar();
     updateHeader();
     updateRunButtonState();
 
     editor.on("change", () => {
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
+      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && !isImageFileName(activeFile)) {
         projects[activeProject][activeFile] = editor.getValue();
       }
     });
@@ -941,15 +3102,51 @@
       document.getElementById("editor-header").textContent = `Editor — ${activeProject} / ${activeFile}`;
     }
 
+    function isImageFileName(name) {
+      return /\.(png|jpg|jpeg|gif|bmp|webp)$/i.test(name || "");
+    }
+
+    function displayActiveFileInEditor() {
+      const cmWrapper = editor.getWrapperElement();
+      const previewPane = document.getElementById("image-preview-pane");
+      const previewImg = document.getElementById("explorer-image-preview");
+      const previewInfo = document.getElementById("explorer-image-info");
+
+      const content = (projects[activeProject] && projects[activeProject][activeFile]) || "";
+      if (isImageFileName(activeFile) && content.startsWith("data:image/")) {
+        if (cmWrapper) cmWrapper.style.display = "none";
+        if (previewPane) previewPane.style.display = "flex";
+        if (previewImg) {
+          previewImg.src = content;
+          previewImg.onload = () => {
+            if (previewInfo) {
+              previewInfo.textContent = `${activeFile} (${previewImg.naturalWidth} × ${previewImg.naturalHeight} px)`;
+            }
+          };
+        }
+      } else {
+        if (previewPane) previewPane.style.display = "none";
+        if (cmWrapper) cmWrapper.style.display = "";
+        const normalized = activeFile.toLowerCase().endsWith(".py") ? normalizePythonIndentation(content) : content;
+        if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
+          projects[activeProject][activeFile] = normalized;
+        }
+        editor.setValue(normalized);
+        editor.clearHistory();
+        restoreBreakpointsInEditor();
+        editor.refresh();
+      }
+    }
+
     function switchFile(projectName, fileName) {
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
+      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && !isImageFileName(activeFile)) {
         projects[activeProject][activeFile] = editor.getValue();
       }
 
       activeProject = projectName;
       activeFile = fileName;
 
-      editor.setValue(projects[activeProject][activeFile] || "");
+      displayActiveFileInEditor();
       renderSidebar();
       updateHeader();
       updateRunButtonState();
@@ -1007,22 +3204,1799 @@
         await pyodide.loadPackage("micropip");
         const micropip = pyodide.pyimport("micropip");
         
-        document.getElementById("status").innerText = "Installing network packages...";
+        const statusEl = document.getElementById("status");
+        statusEl.innerText = "Installing network packages...";
+        statusEl.dataset.state = "loading";
+        updateStatusColor(statusEl, "loading");
+
         await micropip.install(['requests', 'pyodide-http']);
         
         await pyodide.runPythonAsync(`
           import pyodide_http
           pyodide_http.patch_all()
         `);
+
+        // Install pure-Python browser-backed pygame shim
+        await pyodide.runPythonAsync(`
+import sys
+import types
+import json
+import time
+import math
+import base64
+import inspect
+import js
+
+def _pg_color(color):
+    if isinstance(color, str):
+        return color
+    if hasattr(color, "r") and hasattr(color, "g") and hasattr(color, "b"):
+        a = getattr(color, "a", 255)
+        return f"rgba({int(color.r)}, {int(color.g)}, {int(color.b)}, {a / 255.0})"
+    if isinstance(color, (tuple, list)):
+        if len(color) >= 4:
+            return f"rgba({int(color[0])}, {int(color[1])}, {int(color[2])}, {color[3] / 255.0})"
+        if len(color) == 3:
+            return f"rgb({int(color[0])}, {int(color[1])}, {int(color[2])})"
+    return "rgb(255, 255, 255)"
+
+def _pg_rect_tuple(rect):
+    if hasattr(rect, "x") and hasattr(rect, "y") and hasattr(rect, "width") and hasattr(rect, "height"):
+        return [float(rect.x), float(rect.y), float(rect.width), float(rect.height)]
+    if isinstance(rect, (tuple, list)) and len(rect) >= 4:
+        return [float(rect[0]), float(rect[1]), float(rect[2]), float(rect[3])]
+    raise ValueError("Invalid rect")
+
+class _PgRect:
+    def __init__(self, x, y=0, width=0, height=0):
+        if isinstance(x, (tuple, list)) and len(x) >= 4:
+            self.x, self.y, self.width, self.height = float(x[0]), float(x[1]), float(x[2]), float(x[3])
+        elif hasattr(x, "x") and hasattr(x, "y") and hasattr(x, "width") and hasattr(x, "height"):
+            self.x, self.y, self.width, self.height = float(x.x), float(x.y), float(x.width), float(x.height)
+        else:
+            self.x = float(x)
+            self.y = float(y)
+            self.width = float(width)
+            self.height = float(height)
+
+    @property
+    def w(self): return self.width
+    @w.setter
+    def w(self, val): self.width = float(val)
+
+    @property
+    def h(self): return self.height
+    @h.setter
+    def h(self, val): self.height = float(val)
+
+    @property
+    def left(self): return self.x
+    @left.setter
+    def left(self, val): self.x = float(val)
+
+    @property
+    def right(self): return self.x + self.width
+    @right.setter
+    def right(self, val): self.x = float(val) - self.width
+
+    @property
+    def top(self): return self.y
+    @top.setter
+    def top(self, val): self.y = float(val)
+
+    @property
+    def bottom(self): return self.y + self.height
+    @bottom.setter
+    def bottom(self, val): self.y = float(val) - self.height
+
+    @property
+    def centerx(self): return self.x + self.width / 2.0
+    @centerx.setter
+    def centerx(self, val): self.x = float(val) - self.width / 2.0
+
+    @property
+    def centery(self): return self.y + self.height / 2.0
+    @centery.setter
+    def centery(self, val): self.y = float(val) - self.height / 2.0
+
+    @property
+    def center(self): return (self.centerx, self.centery)
+    @center.setter
+    def center(self, val):
+        self.centerx = val[0]
+        self.centery = val[1]
+
+    @property
+    def topleft(self): return (self.x, self.y)
+    @topleft.setter
+    def topleft(self, val):
+        self.x, self.y = float(val[0]), float(val[1])
+
+    @property
+    def size(self): return (self.width, self.height)
+
+    def copy(self):
+        return _PgRect(self.x, self.y, self.width, self.height)
+
+    def move(self, dx, dy):
+        return _PgRect(self.x + dx, self.y + dy, self.width, self.height)
+
+    def move_ip(self, dx, dy):
+        self.x += dx
+        self.y += dy
+
+    def inflate(self, dx, dy):
+        return _PgRect(self.x - dx / 2.0, self.y - dy / 2.0, self.width + dx, self.height + dy)
+
+    def inflate_ip(self, dx, dy):
+        self.x -= dx / 2.0
+        self.y -= dy / 2.0
+        self.width += dx
+        self.height += dy
+
+    def colliderect(self, other):
+        r = _PgRect(other)
+        return (
+            self.left < r.right and
+            self.right > r.left and
+            self.top < r.bottom and
+            self.bottom > r.top
+        )
+
+    def collidepoint(self, x, y=None):
+        if y is None and isinstance(x, (tuple, list)):
+            x, y = x[0], x[1]
+        return self.left <= x < self.right and self.top <= y < self.bottom
+
+    def __iter__(self):
+        yield self.x
+        yield self.y
+        yield self.width
+        yield self.height
+
+    def __repr__(self):
+        return f"<rect({self.x}, {self.y}, {self.width}, {self.height})>"
+
+class _PgColor:
+    def __init__(self, r, g=0, b=0, a=255):
+        if isinstance(r, str):
+            self.r, self.g, self.b, self.a = 255, 255, 255, 255
+            self._str = r
+        else:
+            self.r = int(r)
+            self.g = int(g)
+            self.b = int(b)
+            self.a = int(a)
+            self._str = None
+
+    def __iter__(self):
+        yield self.r
+        yield self.g
+        yield self.b
+        yield self.a
+
+class _PgSurface:
+    def __init__(self, size, is_display=False):
+        self.width = int(size[0])
+        self.height = int(size[1])
+        self.is_display = is_display
+        self._ops = []
+        self._image_data_url = None
+        self._colorkey = None
+
+    def get_size(self):
+        return (self.width, self.height)
+
+    def get_width(self):
+        return self.width
+
+    def get_height(self):
+        return self.height
+
+    def get_rect(self, **kwargs):
+        r = _PgRect(0, 0, self.width, self.height)
+        for k, v in kwargs.items():
+            setattr(r, k, v)
+        return r
+
+    def convert(self):
+        return self
+
+    def convert_alpha(self):
+        return self
+
+    def set_colorkey(self, color):
+        self._colorkey = color
+
+    def copy(self):
+        s = _PgSurface((self.width, self.height), is_display=False)
+        s._ops = list(self._ops)
+        s._image_data_url = self._image_data_url
+        return s
+
+    def fill(self, color, rect=None):
+        op = {
+            "type": "fill",
+            "color": _pg_color(color),
+            "rect": _pg_rect_tuple(rect) if rect is not None else None
+        }
+        if self.is_display:
+            js.pygameBridge.drawOp(json.dumps(op))
+        else:
+            if rect is None:
+                self._ops = [op]
+            else:
+                self._ops.append(op)
+
+    def blit(self, source, dest, area=None):
+        if hasattr(dest, "topleft"):
+            pos = [float(dest.x), float(dest.y)]
+        elif isinstance(dest, (tuple, list)):
+            pos = [float(dest[0]), float(dest[1])]
+        else:
+            pos = [0.0, 0.0]
+
+        if isinstance(source, _PgSurface):
+            if source._image_data_url:
+                op = {
+                    "type": "image_data",
+                    "dataUrl": source._image_data_url,
+                    "pos": pos
+                }
+                if self.is_display:
+                    js.pygameBridge.drawOp(json.dumps(op))
+                else:
+                    self._ops.append(op)
+            for sub_op in source._ops:
+                shifted = json.loads(json.dumps(sub_op))
+                if shifted["type"] in ("fill", "rect", "ellipse", "arc") and shifted.get("rect"):
+                    shifted["rect"][0] += pos[0]
+                    shifted["rect"][1] += pos[1]
+                elif shifted["type"] == "fill" and not shifted.get("rect"):
+                    shifted["rect"] = [pos[0], pos[1], source.width, source.height]
+                elif shifted["type"] == "circle":
+                    shifted["center"][0] += pos[0]
+                    shifted["center"][1] += pos[1]
+                elif shifted["type"] == "line":
+                    shifted["start"][0] += pos[0]
+                    shifted["start"][1] += pos[1]
+                    shifted["end"][0] += pos[0]
+                    shifted["end"][1] += pos[1]
+                elif shifted["type"] in ("lines", "polygon"):
+                    shifted["points"] = [[p[0] + pos[0], p[1] + pos[1]] for p in shifted["points"]]
+                elif shifted["type"] in ("text", "image_data"):
+                    shifted["pos"][0] += pos[0]
+                    shifted["pos"][1] += pos[1]
+
+                if self.is_display:
+                    js.pygameBridge.drawOp(json.dumps(shifted))
+                else:
+                    self._ops.append(shifted)
+
+        return _PgRect(pos[0], pos[1], getattr(source, "width", 0), getattr(source, "height", 0))
+
+class _PgEvent:
+    def __init__(self, event_type, **kwargs):
+        self.type = event_type
+        for k, v in kwargs.items():
+            setattr(self, k, v)
+
+class _PgKeyState:
+    def __init__(self, pressed_dict):
+        self._pressed = pressed_dict
+
+    def __getitem__(self, key):
+        return bool(self._pressed.get(str(key), False))
+
+class _PgClock:
+    def __init__(self):
+        self._last = time.perf_counter()
+        self._dt = 0
+
+    async def tick(self, framerate=0):
+        now = time.perf_counter()
+        elapsed_ms = (now - self._last) * 1000.0
+        if framerate and framerate > 0:
+            target_ms = 1000.0 / float(framerate)
+            wait_ms = max(1.0, target_ms - elapsed_ms)
+            await js.pygameBridge.sleep(wait_ms)
+        else:
+            await js.pygameBridge.sleep(1)
+        after = time.perf_counter()
+        self._dt = int((after - self._last) * 1000.0)
+        self._last = after
+        return self._dt
+
+    def get_fps(self):
+        return 1000.0 / self._dt if self._dt > 0 else 0.0
+
+class _PgFontObj:
+    def __init__(self, name, size, bold=False, italic=False):
+        self.name = name or "sans-serif"
+        self.size = int(size) if size else 24
+        self.bold = bold
+        self.italic = italic
+
+    def _css_font(self):
+        style = "italic " if self.italic else ""
+        weight = "bold " if self.bold else ""
+        return f"{style}{weight}{self.size}px {self.name}"
+
+    def render(self, text, antialias, color, background=None):
+        text_str = str(text)
+        font_str = self._css_font()
+        w, h = json.loads(js.pygameBridge.measureText(text_str, font_str))
+        surf = _PgSurface((max(1, w), max(1, h)), is_display=False)
+        if background is not None:
+            surf.fill(background)
+        surf._ops.append({
+            "type": "text",
+            "text": text_str,
+            "font": font_str,
+            "color": _pg_color(color),
+            "pos": [0, 0]
+        })
+        return surf
+
+    def size_text(self, text):
+        w, h = json.loads(js.pygameBridge.measureText(str(text), self._css_font()))
+        return (w, h)
+
+pygame_mod = types.ModuleType("pygame")
+pygame_mod.__path__ = []
+pygame_mod.Rect = _PgRect
+pygame_mod.Color = _PgColor
+pygame_mod.Surface = _PgSurface
+
+# Constants
+pygame_mod.QUIT = 256
+pygame_mod.KEYDOWN = 768
+pygame_mod.KEYUP = 769
+pygame_mod.MOUSEMOTION = 1024
+pygame_mod.MOUSEBUTTONDOWN = 1025
+pygame_mod.MOUSEBUTTONUP = 1026
+
+pygame_mod.K_BACKSPACE = 8
+pygame_mod.K_TAB = 9
+pygame_mod.K_RETURN = 13
+pygame_mod.K_ESCAPE = 27
+pygame_mod.K_SPACE = 32
+pygame_mod.K_UP = 273
+pygame_mod.K_DOWN = 274
+pygame_mod.K_RIGHT = 275
+pygame_mod.K_LEFT = 276
+pygame_mod.K_LSHIFT = 304
+pygame_mod.K_RSHIFT = 304
+pygame_mod.K_LCTRL = 306
+pygame_mod.K_RCTRL = 306
+pygame_mod.K_LALT = 308
+pygame_mod.K_RALT = 308
+
+for _ch in "abcdefghijklmnopqrstuvwxyz0123456789":
+    setattr(pygame_mod, f"K_{_ch}", ord(_ch))
+
+def _pg_init():
+    return (6, 0)
+
+def _pg_quit():
+    pass
+
+pygame_mod.init = _pg_init
+pygame_mod.quit = _pg_quit
+
+# display submodule
+display_mod = types.ModuleType("pygame.display")
+_active_display = None
+
+def _set_mode(size=(500, 400), flags=0, depth=0):
+    global _active_display
+    w, h = int(size[0]), int(size[1])
+    js.pygameBridge.showCanvas(w, h)
+    _active_display = _PgSurface((w, h), is_display=True)
+    return _active_display
+
+def _get_surface():
+    return _active_display
+
+def _set_caption(title, icontitle=None):
+    js.pygameBridge.setCaption(str(title))
+
+def _flip():
+    js.pygameBridge.flip()
+
+def _update(rect=None):
+    js.pygameBridge.flip()
+
+display_mod.set_mode = _set_mode
+display_mod.get_surface = _get_surface
+display_mod.set_caption = _set_caption
+display_mod.flip = _flip
+display_mod.update = _update
+pygame_mod.display = display_mod
+
+# draw submodule
+draw_mod = types.ModuleType("pygame.draw")
+
+def _emit_draw(surface, op):
+    if isinstance(surface, _PgSurface):
+        if surface.is_display:
+            js.pygameBridge.drawOp(json.dumps(op))
+        else:
+            surface._ops.append(op)
+
+def _draw_rect(surface, color, rect, width=0):
+    r = _pg_rect_tuple(rect)
+    _emit_draw(surface, {
+        "type": "rect",
+        "color": _pg_color(color),
+        "rect": r,
+        "width": int(width)
+    })
+    return _PgRect(r)
+
+def _draw_circle(surface, color, center, radius, width=0):
+    cx, cy = float(center[0]), float(center[1])
+    rad = float(radius)
+    _emit_draw(surface, {
+        "type": "circle",
+        "color": _pg_color(color),
+        "center": [cx, cy],
+        "radius": rad,
+        "width": int(width)
+    })
+    return _PgRect(cx - rad, cy - rad, rad * 2, rad * 2)
+
+def _draw_ellipse(surface, color, rect, width=0):
+    r = _pg_rect_tuple(rect)
+    _emit_draw(surface, {
+        "type": "ellipse",
+        "color": _pg_color(color),
+        "rect": r,
+        "width": int(width)
+    })
+    return _PgRect(r)
+
+def _draw_line(surface, color, start_pos, end_pos, width=1):
+    s = [float(start_pos[0]), float(start_pos[1])]
+    e = [float(end_pos[0]), float(end_pos[1])]
+    _emit_draw(surface, {
+        "type": "line",
+        "color": _pg_color(color),
+        "start": s,
+        "end": e,
+        "width": int(width)
+    })
+    return _PgRect(min(s[0], e[0]), min(s[1], e[1]), abs(e[0] - s[0]), abs(e[1] - s[1]))
+
+def _draw_lines(surface, color, closed, points, width=1):
+    pts = [[float(p[0]), float(p[1])] for p in points]
+    _emit_draw(surface, {
+        "type": "lines",
+        "color": _pg_color(color),
+        "closed": bool(closed),
+        "points": pts,
+        "width": int(width)
+    })
+    return _PgRect(0, 0, 0, 0)
+
+def _draw_polygon(surface, color, points, width=0):
+    pts = [[float(p[0]), float(p[1])] for p in points]
+    _emit_draw(surface, {
+        "type": "polygon",
+        "color": _pg_color(color),
+        "points": pts,
+        "width": int(width)
+    })
+    return _PgRect(0, 0, 0, 0)
+
+def _draw_arc(surface, color, rect, start_angle, stop_angle, width=1):
+    r = _pg_rect_tuple(rect)
+    _emit_draw(surface, {
+        "type": "arc",
+        "color": _pg_color(color),
+        "rect": r,
+        "start_angle": float(start_angle),
+        "stop_angle": float(stop_angle),
+        "width": int(width)
+    })
+    return _PgRect(r)
+
+draw_mod.rect = _draw_rect
+draw_mod.circle = _draw_circle
+draw_mod.ellipse = _draw_ellipse
+draw_mod.line = _draw_line
+draw_mod.lines = _draw_lines
+draw_mod.polygon = _draw_polygon
+draw_mod.arc = _draw_arc
+pygame_mod.draw = draw_mod
+
+# event submodule
+event_mod = types.ModuleType("pygame.event")
+
+def _event_get():
+    raw_events = json.loads(js.pygameBridge.pollEvents())
+    result = []
+    for ev in raw_events:
+        t = ev.get("type")
+        if t == "QUIT":
+            result.append(_PgEvent(pygame_mod.QUIT))
+        elif t == "KEYDOWN":
+            result.append(_PgEvent(pygame_mod.KEYDOWN, key=ev.get("key", 0), unicode=ev.get("unicode", "")))
+        elif t == "KEYUP":
+            result.append(_PgEvent(pygame_mod.KEYUP, key=ev.get("key", 0)))
+        elif t == "MOUSEMOTION":
+            result.append(_PgEvent(pygame_mod.MOUSEMOTION, pos=tuple(ev.get("pos", [0, 0])), buttons=tuple(ev.get("buttons", [False, False, False]))))
+        elif t == "MOUSEBUTTONDOWN":
+            result.append(_PgEvent(pygame_mod.MOUSEBUTTONDOWN, pos=tuple(ev.get("pos", [0, 0])), button=ev.get("button", 1)))
+        elif t == "MOUSEBUTTONUP":
+            result.append(_PgEvent(pygame_mod.MOUSEBUTTONUP, pos=tuple(ev.get("pos", [0, 0])), button=ev.get("button", 1)))
+    return result
+
+def _event_pump():
+    pass
+
+event_mod.get = _event_get
+event_mod.pump = _event_pump
+pygame_mod.event = event_mod
+
+# key submodule
+key_mod = types.ModuleType("pygame.key")
+
+def _key_get_pressed():
+    data = json.loads(js.pygameBridge.getPressedKeys())
+    return _PgKeyState(data)
+
+key_mod.get_pressed = _key_get_pressed
+pygame_mod.key = key_mod
+
+# mouse submodule
+mouse_mod = types.ModuleType("pygame.mouse")
+
+def _mouse_get_pos():
+    data = json.loads(js.pygameBridge.getMouseState())
+    return tuple(data.get("pos", [0, 0]))
+
+def _mouse_get_pressed():
+    data = json.loads(js.pygameBridge.getMouseState())
+    return tuple(data.get("buttons", [False, False, False]))
+
+mouse_mod.get_pos = _mouse_get_pos
+mouse_mod.get_pressed = _mouse_get_pressed
+pygame_mod.mouse = mouse_mod
+
+# time submodule
+time_mod = types.ModuleType("pygame.time")
+
+async def _time_delay(milliseconds):
+    await js.pygameBridge.sleep(milliseconds)
+    return int(milliseconds)
+
+async def _time_wait(milliseconds):
+    await js.pygameBridge.sleep(milliseconds)
+    return int(milliseconds)
+
+def _time_get_ticks():
+    return int(time.perf_counter() * 1000.0)
+
+time_mod.Clock = _PgClock
+time_mod.delay = _time_delay
+time_mod.wait = _time_wait
+time_mod.get_ticks = _time_get_ticks
+pygame_mod.time = time_mod
+
+# font submodule
+font_mod = types.ModuleType("pygame.font")
+
+def _font_init():
+    pass
+
+def _font_sysfont(name, size, bold=False, italic=False):
+    return _PgFontObj(name, size, bold, italic)
+
+def _font_font(filename, size):
+    return _PgFontObj("sans-serif", size)
+
+font_mod.init = _font_init
+font_mod.SysFont = _font_sysfont
+font_mod.Font = _font_font
+pygame_mod.font = font_mod
+
+# image submodule
+image_mod = types.ModuleType("pygame.image")
+
+def _image_load(filename):
+    with open(filename, "rb") as f:
+        raw = f.read()
+    ext = filename.lower().split(".")[-1]
+    mime = "image/png"
+    if ext in ("jpg", "jpeg"):
+        mime = "image/jpeg"
+    elif ext == "gif":
+        mime = "image/gif"
+    elif ext == "svg":
+        mime = "image/svg+xml"
+    b64 = base64.b64encode(raw).decode("ascii")
+    surf = _PgSurface((64, 64), is_display=False)
+    surf._image_data_url = f"data:{mime};base64,{b64}"
+    return surf
+
+image_mod.load = _image_load
+pygame_mod.image = image_mod
+
+# transform submodule
+transform_mod = types.ModuleType("pygame.transform")
+
+def _transform_scale(surface, size):
+    s = surface.copy()
+    s.width = int(size[0])
+    s.height = int(size[1])
+    return s
+
+transform_mod.scale = _transform_scale
+pygame_mod.transform = transform_mod
+
+# Register pygame and submodules
+
+# pygame.locals submodule patch
+locals_mod = types.ModuleType("pygame.locals")
+_locals_names = [
+    "QUIT", "KEYDOWN", "KEYUP", "MOUSEMOTION", "MOUSEBUTTONDOWN", "MOUSEBUTTONUP",
+    "K_BACKSPACE", "K_TAB", "K_RETURN", "K_ESCAPE", "K_SPACE",
+    "K_UP", "K_DOWN", "K_RIGHT", "K_LEFT",
+    "K_LSHIFT", "K_RSHIFT", "K_LCTRL", "K_RCTRL", "K_LALT", "K_RALT"
+] + [f"K_{ch}" for ch in "abcdefghijklmnopqrstuvwxyz0123456789"]
+
+for _name in _locals_names:
+    setattr(locals_mod, _name, getattr(pygame_mod, _name))
+locals_mod.__all__ = _locals_names
+pygame_mod.locals = locals_mod
+sys.modules["pygame.locals"] = locals_mod
+
+sys.modules["pygame"] = pygame_mod
+sys.modules["pygame.display"] = display_mod
+sys.modules["pygame.draw"] = draw_mod
+sys.modules["pygame.event"] = event_mod
+sys.modules["pygame.key"] = key_mod
+sys.modules["pygame.mouse"] = mouse_mod
+sys.modules["pygame.time"] = time_mod
+sys.modules["pygame.font"] = font_mod
+sys.modules["pygame.image"] = image_mod
+sys.modules["pygame.transform"] = transform_mod
+
+# Install pure-Python browser-backed turtle graphics module
+turtle_mod = types.ModuleType("turtle")
+
+def _t_parse_color(args):
+    if len(args) == 1:
+        c = args[0]
+        if isinstance(c, str):
+            return c
+        if isinstance(c, (tuple, list)) and len(c) >= 3:
+            args = c
+    if len(args) >= 3:
+        r, g, b = args[0], args[1], args[2]
+        if isinstance(r, float) and r <= 1.0 and isinstance(g, float) and g <= 1.0 and isinstance(b, float) and b <= 1.0:
+            r, g, b = int(r * 255), int(g * 255), int(b * 255)
+        return f"rgb({int(r)}, {int(g)}, {int(b)})"
+    return "black"
+
+class _TurtleScreen:
+    _instance = None
+
+    def __init__(self):
+        self._width = 500
+        self._height = 400
+        self._bgcolor = "white"
+        self._turtles = []
+        self._tracer_n = 1
+        self._tracer_delay = 10
+        self._step_counter = 0
+        self._onclick_handlers = []
+        self._onkey_handlers = {}
+        self._initialized = False
+        self._colormode = 1.0
+
+    def _ensure_init(self):
+        if not self._initialized:
+            self._initialized = True
+            js.turtleBridge.init(self._width, self._height, self._bgcolor)
+
+    def setup(self, width=500, height=400, startx=None, starty=None):
+        if isinstance(width, float) and width <= 1.0:
+            width = int(width * 800)
+        if isinstance(height, float) and height <= 1.0:
+            height = int(height * 600)
+        self._width = int(width)
+        self._height = int(height)
+        self._initialized = True
+        js.turtleBridge.init(self._width, self._height, self._bgcolor)
+        self._render_now()
+
+    def screensize(self, canvwidth=None, canvheight=None, bg=None):
+        if canvwidth is not None and canvheight is not None:
+            self.setup(canvwidth, canvheight)
+        if bg is not None:
+            self.bgcolor(bg)
+        return (self._width, self._height)
+
+    def window_width(self):
+        return self._width
+
+    def window_height(self):
+        return self._height
+
+    def bgcolor(self, *args):
+        self._ensure_init()
+        if not args:
+            return self._bgcolor
+        self._bgcolor = _t_parse_color(args)
+        js.turtleBridge.setBg(self._bgcolor)
+        self._render_now()
+
+    def title(self, titlestring):
+        self._ensure_init()
+        js.pygameBridge.setCaption(str(titlestring))
+
+    def colormode(self, cmode=None):
+        if cmode is None:
+            return self._colormode
+        self._colormode = float(cmode)
+
+    def tracer(self, n=None, delay=None):
+        self._ensure_init()
+        if n is None:
+            return self._tracer_n
+        self._tracer_n = int(n)
+        if delay is not None:
+            self._tracer_delay = int(delay)
+
+    def update(self):
+        self._ensure_init()
+        self._render_now()
+
+    def _render_now(self):
+        payload = []
+        for t in self._turtles:
+            payload.append({
+                "x": t._x,
+                "y": t._y,
+                "heading": t._heading,
+                "visible": t._visible,
+                "shape": t._shape,
+                "penColor": t._pencolor,
+                "fillColor": t._fillcolor,
+                "stretchWid": t._stretch_wid,
+                "stretchLen": t._stretch_len,
+                "outline": t._outline
+            })
+        js.turtleBridge.renderFrame(json.dumps(payload))
+
+    def _maybe_render(self):
+        if self._tracer_n <= 0:
+            return
+        self._step_counter += 1
+        if self._step_counter >= self._tracer_n:
+            self._step_counter = 0
+            self._render_now()
+
+    def clear(self):
+        self._ensure_init()
+        js.turtleBridge.clearInk()
+        for t in self._turtles:
+            t._stamps.clear()
+        self._render_now()
+
+    def clearscreen(self):
+        self.clear()
+
+    def reset(self):
+        self.clear()
+        for t in self._turtles:
+            t.reset()
+
+    def resetscreen(self):
+        self.reset()
+
+    def turtles(self):
+        return list(self._turtles)
+
+    def listen(self, xdummy=None, ydummy=None):
+        self._ensure_init()
+
+    def onclick(self, fun, btn=1, add=None):
+        self._ensure_init()
+        if fun is None:
+            self._onclick_handlers.clear()
+        else:
+            if not add:
+                self._onclick_handlers.clear()
+            self._onclick_handlers.append((fun, btn))
+
+    def onscreenclick(self, fun, btn=1, add=None):
+        self.onclick(fun, btn, add)
+
+    def onkey(self, fun, key):
+        self._ensure_init()
+        k = str(key).lower()
+        if fun is None:
+            self._onkey_handlers.pop(k, None)
+        else:
+            self._onkey_handlers[k] = fun
+
+    def onkeypress(self, fun, key=None):
+        if key is not None:
+            self.onkey(fun, key)
+
+    def onkeyrelease(self, fun, key):
+        self.onkey(fun, key)
+
+    def _process_events_sync(self):
+        raw_events = json.loads(js.pygameBridge.pollEvents())
+        for ev in raw_events:
+            t = ev.get("type")
+            if t == "MOUSEBUTTONDOWN":
+                pos = ev.get("pos", [0, 0])
+                btn = ev.get("button", 1)
+                tx, ty = json.loads(js.turtleBridge.toTurtleCoords(pos[0], pos[1]))
+                for fun, target_btn in list(self._onclick_handlers):
+                    if target_btn == btn:
+                        fun(tx, ty)
+            elif t == "KEYDOWN":
+                code = ev.get("key", 0)
+                key_name = ev.get("unicode", "").lower()
+                special = {
+                    273: "up", 274: "down", 275: "right", 276: "left",
+                    32: "space", 13: "return", 27: "escape", 9: "tab", 8: "backspace"
+                }
+                if code in special:
+                    key_name = special[code]
+                if key_name in self._onkey_handlers:
+                    self._onkey_handlers[key_name]()
+
+    async def mainloop(self):
+        self._ensure_init()
+        self._render_now()
+        while not js.pygameBridge.isStopped():
+            self._process_events_sync()
+            await js.pygameBridge.sleep(20)
+
+    async def done(self):
+        await self.mainloop()
+
+def Screen():
+    if _TurtleScreen._instance is None:
+        _TurtleScreen._instance = _TurtleScreen()
+    _TurtleScreen._instance._ensure_init()
+    return _TurtleScreen._instance
+
+class Turtle:
+    def __init__(self, shape="classic", undobuffersize=1000, visible=True):
+        self._screen = Screen()
+        self._screen._turtles.append(self)
+        self._x = 0.0
+        self._y = 0.0
+        self._heading = 0.0
+        self._pendown = True
+        self._pencolor = "black"
+        self._fillcolor = "black"
+        self._pensize = 1
+        self._speed = 3
+        self._shape = shape
+        self._visible = visible
+        self._stretch_wid = 1.0
+        self._stretch_len = 1.0
+        self._outline = 1
+        self._filling = False
+        self._fill_points = []
+        self._stamps = []
+        self._stamp_id = 0
+        self._screen._render_now()
+
+    def _step_delay_ms(self):
+        if self._speed == 0 or self._screen._tracer_n <= 0:
+            return 0
+        # Speed 1 (slowest) -> ~18ms per step, Speed 10 (fastest) -> ~2ms per step
+        return max(1, int(20 - (self._speed * 1.8)))
+
+    async def _move_to(self, new_x, new_y):
+        start_x, start_y = self._x, self._y
+        dx = new_x - start_x
+        dy = new_y - start_y
+        dist = math.hypot(dx, dy)
+
+        if dist == 0:
+            return
+
+        delay_ms = self._step_delay_ms()
+        if delay_ms == 0:
+            steps = 1
+        else:
+            px_per_step = max(3.0, self._speed * 3.5)
+            steps = max(1, min(60, int(math.ceil(dist / px_per_step))))
+
+        prev_x, prev_y = start_x, start_y
+        for i in range(1, steps + 1):
+            if js.pygameBridge.isStopped():
+                raise KeyboardInterrupt("Program stopped by user.")
+            t = i / float(steps)
+            cur_x = start_x + dx * t
+            cur_y = start_y + dy * t
+
+            if self._pendown:
+                js.turtleBridge.drawInk(json.dumps({
+                    "type": "line",
+                    "x1": prev_x,
+                    "y1": prev_y,
+                    "x2": cur_x,
+                    "y2": cur_y,
+                    "color": self._pencolor,
+                    "width": self._pensize
+                }))
+
+            self._x = cur_x
+            self._y = cur_y
+            prev_x, prev_y = cur_x, cur_y
+
+            if steps > 1:
+                self._screen._maybe_render()
+                await js.pygameBridge.sleep(delay_ms)
+
+        self._x = float(new_x)
+        self._y = float(new_y)
+        if self._filling:
+            self._fill_points.append((self._x, self._y))
+        self._screen._maybe_render()
+        if steps == 1 and delay_ms > 0:
+            await js.pygameBridge.sleep(delay_ms)
+
+    async def forward(self, distance):
+        rad = math.radians(self._heading)
+        nx = self._x + float(distance) * math.cos(rad)
+        ny = self._y + float(distance) * math.sin(rad)
+        await self._move_to(nx, ny)
+
+    fd = forward
+
+    async def backward(self, distance):
+        await self.forward(-float(distance))
+
+    bk = backward
+    back = backward
+
+    async def right(self, angle):
+        self._heading = (self._heading - float(angle)) % 360.0
+        self._screen._maybe_render()
+        d = self._step_delay_ms()
+        if d > 0:
+            await js.pygameBridge.sleep(min(d, 8))
+
+    rt = right
+
+    async def left(self, angle):
+        self._heading = (self._heading + float(angle)) % 360.0
+        self._screen._maybe_render()
+        d = self._step_delay_ms()
+        if d > 0:
+            await js.pygameBridge.sleep(min(d, 8))
+
+    lt = left
+
+    async def goto(self, x, y=None):
+        if y is None and isinstance(x, (tuple, list)):
+            x, y = x[0], x[1]
+        await self._move_to(float(x), float(y))
+
+    setpos = goto
+    setposition = goto
+
+    async def setx(self, x):
+        await self._move_to(float(x), self._y)
+
+    async def sety(self, y):
+        await self._move_to(self._x, float(y))
+
+    async def setheading(self, to_angle):
+        self._heading = float(to_angle) % 360.0
+        self._screen._maybe_render()
+
+    seth = setheading
+
+    async def home(self):
+        await self.goto(0, 0)
+        await self.setheading(0)
+
+    async def circle(self, radius, extent=None, steps=None):
+        radius = float(radius)
+        if extent is None:
+            extent = 360.0
+        else:
+            extent = float(extent)
+
+        if steps is None:
+            arc_len = abs(2.0 * math.pi * radius * (extent / 360.0))
+            steps = max(12, min(72, int(arc_len / 4.0)))
+        else:
+            steps = max(1, int(steps))
+
+        step_angle = extent / float(steps)
+        step_len = 2.0 * abs(radius) * math.sin(math.radians(abs(step_angle) / 2.0))
+        if extent < 0:
+            step_len = -step_len
+
+        turn_dir = 1.0 if radius >= 0 else -1.0
+
+        # Save speed temporarily if slow so circles stay fluid
+        orig_speed = self._speed
+        if self._speed > 0:
+            self._speed = max(self._speed, 8)
+
+        for _ in range(steps):
+            self._heading = (self._heading + turn_dir * (step_angle / 2.0)) % 360.0
+            rad = math.radians(self._heading)
+            nx = self._x + step_len * math.cos(rad)
+            ny = self._y + step_len * math.sin(rad)
+            await self._move_to(nx, ny)
+            self._heading = (self._heading + turn_dir * (step_angle / 2.0)) % 360.0
+
+        self._speed = orig_speed
+        self._screen._maybe_render()
+
+    def dot(self, size=None, *color):
+        if size is None:
+            diam = max(self._pensize + 4, 2 * self._pensize)
+        else:
+            diam = float(size)
+        col = _t_parse_color(color) if color else self._pencolor
+        js.turtleBridge.drawInk(json.dumps({
+            "type": "dot",
+            "x": self._x,
+            "y": self._y,
+            "radius": diam / 2.0,
+            "color": col
+        }))
+        self._screen._maybe_render()
+
+    def stamp(self):
+        self._stamp_id += 1
+        js.turtleBridge.drawInk(json.dumps({
+            "type": "stamp",
+            "turtle": {
+                "x": self._x,
+                "y": self._y,
+                "heading": self._heading,
+                "visible": True,
+                "shape": self._shape,
+                "penColor": self._pencolor,
+                "fillColor": self._fillcolor,
+                "stretchWid": self._stretch_wid,
+                "stretchLen": self._stretch_len,
+                "outline": self._outline
+            }
+        }))
+        self._screen._maybe_render()
+        return self._stamp_id
+
+    def penup(self):
+        self._pendown = False
+
+    pu = penup
+    up = penup
+
+    def pendown(self):
+        self._pendown = True
+
+    pd = pendown
+    down = pendown
+
+    def isdown(self):
+        return self._pendown
+
+    def pensize(self, width=None):
+        if width is None:
+            return self._pensize
+        self._pensize = int(width)
+
+    width = pensize
+
+    def pencolor(self, *args):
+        if not args:
+            return self._pencolor
+        self._pencolor = _t_parse_color(args)
+        self._screen._maybe_render()
+
+    def fillcolor(self, *args):
+        if not args:
+            return self._fillcolor
+        self._fillcolor = _t_parse_color(args)
+        self._screen._maybe_render()
+
+    def color(self, *args):
+        if not args:
+            return (self._pencolor, self._fillcolor)
+        if len(args) == 1:
+            c = _t_parse_color(args)
+            self._pencolor = c
+            self._fillcolor = c
+        elif len(args) == 2:
+            self._pencolor = _t_parse_color((args[0],))
+            self._fillcolor = _t_parse_color((args[1],))
+        else:
+            c = _t_parse_color(args)
+            self._pencolor = c
+            self._fillcolor = c
+        self._screen._maybe_render()
+
+    def filling(self):
+        return self._filling
+
+    def begin_fill(self):
+        self._filling = True
+        self._fill_points = [(self._x, self._y)]
+
+    def end_fill(self):
+        if self._filling and len(self._fill_points) >= 3:
+            js.turtleBridge.drawInk(json.dumps({
+                "type": "fill_poly",
+                "points": self._fill_points,
+                "color": self._fillcolor
+            }))
+        self._filling = False
+        self._fill_points = []
+        self._screen._maybe_render()
+
+    def shape(self, name=None):
+        if name is None:
+            return self._shape
+        self._shape = str(name)
+        self._screen._maybe_render()
+
+    def shapesize(self, stretch_wid=None, stretch_len=None, outline=None):
+        if stretch_wid is None and stretch_len is None and outline is None:
+            return (self._stretch_wid, self._stretch_len, self._outline)
+        if stretch_wid is not None:
+            self._stretch_wid = float(stretch_wid)
+            self._stretch_len = float(stretch_len) if stretch_len is not None else float(stretch_wid)
+        if outline is not None:
+            self._outline = int(outline)
+        self._screen._maybe_render()
+
+    turtlesize = shapesize
+
+    def hideturtle(self):
+        self._visible = False
+        self._screen._maybe_render()
+
+    ht = hideturtle
+
+    def showturtle(self):
+        self._visible = True
+        self._screen._maybe_render()
+
+    st = showturtle
+
+    def isvisible(self):
+        return self._visible
+
+    def speed(self, speed=None):
+        if speed is None:
+            return self._speed
+        speed_map = {
+            "fastest": 0,
+            "fast": 10,
+            "normal": 6,
+            "slow": 3,
+            "slowest": 1
+        }
+        if isinstance(speed, str):
+            self._speed = speed_map.get(speed.lower(), 6)
+        else:
+            val = int(speed)
+            self._speed = 0 if val <= 0 else min(10, val)
+
+    def position(self):
+        return (round(self._x, 6), round(self._y, 6))
+
+    pos = position
+
+    def xcor(self):
+        return round(self._x, 6)
+
+    def ycor(self):
+        return round(self._y, 6)
+
+    def heading(self):
+        return round(self._heading, 6)
+
+    def distance(self, x, y=None):
+        if isinstance(x, Turtle):
+            tx, ty = x._x, x._y
+        elif y is None and isinstance(x, (tuple, list)):
+            tx, ty = x[0], x[1]
+        else:
+            tx, ty = float(x), float(y)
+        return math.hypot(tx - self._x, ty - self._y)
+
+    def towards(self, x, y=None):
+        if isinstance(x, Turtle):
+            tx, ty = x._x, x._y
+        elif y is None and isinstance(x, (tuple, list)):
+            tx, ty = x[0], x[1]
+        else:
+            tx, ty = float(x), float(y)
+        angle = math.degrees(math.atan2(ty - self._y, tx - self._x))
+        return angle % 360.0
+
+    def write(self, arg, move=False, align="left", font=("Arial", 12, "normal")):
+        fname = font[0] if len(font) > 0 else "Arial"
+        fsize = int(font[1]) if len(font) > 1 else 12
+        fstyle = font[2] if len(font) > 2 else "normal"
+        prefix = ""
+        if "italic" in str(fstyle):
+            prefix += "italic "
+        if "bold" in str(fstyle):
+            prefix += "bold "
+        css_font = f"{prefix}{fsize}px {fname}"
+        js.turtleBridge.drawInk(json.dumps({
+            "type": "write",
+            "text": str(arg),
+            "x": self._x,
+            "y": self._y,
+            "color": self._pencolor,
+            "align": str(align),
+            "font": css_font
+        }))
+        self._screen._maybe_render()
+
+    def clear(self):
+        self._screen.clear()
+
+    def reset(self):
+        self._x = 0.0
+        self._y = 0.0
+        self._heading = 0.0
+        self._pendown = True
+        self._pencolor = "black"
+        self._fillcolor = "black"
+        self._pensize = 1
+        self._filling = False
+        self._fill_points = []
+        self._screen._render_now()
+
+Pen = Turtle
+
+# Procedural top-level wrappers (e.g. turtle.forward(100))
+_default_turtle = None
+
+def _get_default_turtle():
+    global _default_turtle
+    if _default_turtle is None or _default_turtle not in Screen()._turtles:
+        _default_turtle = Turtle()
+    return _default_turtle
+
+async def forward(distance): await _get_default_turtle().forward(distance)
+fd = forward
+async def backward(distance): await _get_default_turtle().backward(distance)
+bk = backward
+back = backward
+async def right(angle): await _get_default_turtle().right(angle)
+rt = right
+async def left(angle): await _get_default_turtle().left(angle)
+lt = left
+async def goto(x, y=None): await _get_default_turtle().goto(x, y)
+setpos = goto
+setposition = goto
+async def setx(x): await _get_default_turtle().setx(x)
+async def sety(y): await _get_default_turtle().sety(y)
+async def setheading(to_angle): await _get_default_turtle().setheading(to_angle)
+seth = setheading
+async def home(): await _get_default_turtle().home()
+async def circle(radius, extent=None, steps=None): await _get_default_turtle().circle(radius, extent, steps)
+def dot(size=None, *color): _get_default_turtle().dot(size, *color)
+def stamp(): return _get_default_turtle().stamp()
+def penup(): _get_default_turtle().penup()
+pu = penup
+up = penup
+def pendown(): _get_default_turtle().pendown()
+pd = pendown
+down = pendown
+def isdown(): return _get_default_turtle().isdown()
+def pensize(width=None): return _get_default_turtle().pensize(width)
+width = pensize
+def pencolor(*args): return _get_default_turtle().pencolor(*args)
+def fillcolor(*args): return _get_default_turtle().fillcolor(*args)
+def color(*args): return _get_default_turtle().color(*args)
+def filling(): return _get_default_turtle().filling()
+def begin_fill(): _get_default_turtle().begin_fill()
+def end_fill(): _get_default_turtle().end_fill()
+def shape(name=None): return _get_default_turtle().shape(name)
+def shapesize(stretch_wid=None, stretch_len=None, outline=None): return _get_default_turtle().shapesize(stretch_wid, stretch_len, outline)
+turtlesize = shapesize
+def hideturtle(): _get_default_turtle().hideturtle()
+ht = hideturtle
+def showturtle(): _get_default_turtle().showturtle()
+st = showturtle
+def isvisible(): return _get_default_turtle().isvisible()
+def speed(s=None): return _get_default_turtle().speed(s)
+def position(): return _get_default_turtle().position()
+pos = position
+def xcor(): return _get_default_turtle().xcor()
+def ycor(): return _get_default_turtle().ycor()
+def heading(): return _get_default_turtle().heading()
+def distance(x, y=None): return _get_default_turtle().distance(x, y)
+def towards(x, y=None): return _get_default_turtle().towards(x, y)
+def write(arg, move=False, align="left", font=("Arial", 12, "normal")): _get_default_turtle().write(arg, move, align, font)
+def clear(): Screen().clear()
+def reset(): Screen().reset()
+def bgcolor(*args): return Screen().bgcolor(*args)
+def title(titlestring): Screen().title(titlestring)
+def setup(width=500, height=400, startx=None, starty=None): Screen().setup(width, height, startx, starty)
+def tracer(n=None, delay=None): return Screen().tracer(n, delay)
+def update(): Screen().update()
+def listen(xdummy=None, ydummy=None): Screen().listen(xdummy, ydummy)
+def onclick(fun, btn=1, add=None): Screen().onclick(fun, btn, add)
+onscreenclick = onclick
+def onkey(fun, key): Screen().onkey(fun, key)
+onkeypress = onkey
+def onkeyrelease(fun, key): Screen().onkeyrelease(fun, key)
+async def done(): await Screen().done()
+mainloop = done
+
+def _reset_turtle_module():
+    global _default_turtle
+    _TurtleScreen._instance = None
+    _default_turtle = None
+
+turtle_mod._TurtleScreen = _TurtleScreen
+turtle_mod._default_turtle = _default_turtle
+turtle_mod._reset_turtle_module = _reset_turtle_module
+turtle_mod.Screen = Screen
+turtle_mod.Turtle = Turtle
+turtle_mod.Pen = Pen
+for _fn_name in [
+    "forward", "fd", "backward", "bk", "back", "right", "rt", "left", "lt",
+    "goto", "setpos", "setposition", "setx", "sety", "setheading", "seth",
+    "home", "circle", "dot", "stamp", "penup", "pu", "up", "pendown", "pd", "down",
+    "isdown", "pensize", "width", "pencolor", "fillcolor", "color",
+    "filling", "begin_fill", "end_fill", "shape", "shapesize", "turtlesize",
+    "hideturtle", "ht", "showturtle", "st", "isvisible", "speed",
+    "position", "pos", "xcor", "ycor", "heading", "distance", "towards",
+    "write", "clear", "reset", "bgcolor", "title", "setup", "tracer", "update",
+    "listen", "onclick", "onscreenclick", "onkey", "onkeypress", "onkeyrelease",
+    "done", "mainloop"
+]:
+    setattr(turtle_mod, _fn_name, globals()[_fn_name])
+
+sys.modules["turtle"] = turtle_mod
+
+# Install pure-Python DOM-backed tkinter module (supports wm_geometry & tkraise!)
+tk_mod = types.ModuleType("tkinter")
+tk_mod.END = "end"
+tk_mod.INSERT = "insert"
+tk_mod.NORMAL = "normal"
+tk_mod.DISABLED = "disabled"
+tk_mod.LEFT = "left"
+tk_mod.RIGHT = "right"
+tk_mod.TOP = "top"
+tk_mod.BOTTOM = "bottom"
+tk_mod.BOTH = "both"
+tk_mod.X = "x"
+tk_mod.Y = "y"
+tk_mod.N = "n"
+tk_mod.S = "s"
+tk_mod.E = "e"
+tk_mod.W = "w"
+tk_mod.NE = "ne"
+tk_mod.NW = "nw"
+tk_mod.SE = "se"
+tk_mod.SW = "sw"
+tk_mod.NSEW = "nsew"
+tk_mod.CENTER = "center"
+tk_mod.SOLID = "solid"
+tk_mod.RAISED = "raised"
+tk_mod.SUNKEN = "sunken"
+tk_mod.FLAT = "flat"
+
+_tk_widget_registry = {}
+_tk_id_counter = 0
+
+def _next_tk_id():
+    global _tk_id_counter
+    _tk_id_counter += 1
+    return f"tkw_{_tk_id_counter}"
+
+class _TkVar:
+    def __init__(self, master=None, value=""):
+        self._val = value
+        self._widgets = []
+
+    def get(self):
+        return self._val
+
+    def set(self, value):
+        self._val = value
+        for w in self._widgets:
+            w._sync_from_var(value)
+
+class StringVar(_TkVar):
+    def __init__(self, master=None, value=""):
+        super().__init__(master, str(value))
+
+    def get(self):
+        return str(self._val)
+
+class IntVar(_TkVar):
+    def __init__(self, master=None, value=0):
+        super().__init__(master, int(value))
+
+    def get(self):
+        try:
+            return int(self._val)
+        except Exception:
+            return 0
+
+class DoubleVar(_TkVar):
+    def __init__(self, master=None, value=0.0):
+        super().__init__(master, float(value))
+
+    def get(self):
+        try:
+            return float(self._val)
+        except Exception:
+            return 0.0
+
+class BooleanVar(_TkVar):
+    def __init__(self, master=None, value=False):
+        super().__init__(master, bool(value))
+
+    def get(self):
+        return bool(self._val)
+
+class _TkBaseWidget:
+    def __init__(self, master=None, wtype="Frame", **kwargs):
+        if master is None:
+            master = Tk._default_root or Tk()
+        self.master = master
+        self._id = _next_tk_id()
+        self._wtype = wtype
+        self._command = None
+        self._textvariable = None
+        self._variable = None
+        self._value = None
+        _tk_widget_registry[self._id] = self
+        parent_id = "root" if isinstance(master, Tk) else master._id
+        js.tkBridge.createWidget(self._id, parent_id, wtype)
+        if kwargs:
+            self.configure(**kwargs)
+
+    def configure(self, **kwargs):
+        if "command" in kwargs:
+            self._command = kwargs.pop("command")
+        if "textvariable" in kwargs:
+            tv = kwargs.pop("textvariable")
+            self._textvariable = tv
+            if isinstance(tv, _TkVar):
+                tv._widgets.append(self)
+                kwargs["text"] = tv.get()
+        if "variable" in kwargs:
+            var = kwargs.pop("variable")
+            self._variable = var
+            if isinstance(var, _TkVar):
+                var._widgets.append(self)
+        if "value" in kwargs:
+            self._value = kwargs.pop("value")
+        if kwargs:
+            safe_opts = {}
+            for k, v in kwargs.items():
+                if isinstance(v, (str, int, float, bool)) or v is None:
+                    safe_opts[k] = v
+                elif isinstance(v, (tuple, list)):
+                    safe_opts[k] = list(v)
+            js.tkBridge.configureWidget(self._id, json.dumps(safe_opts))
+
+    config = configure
+
+    def _sync_from_var(self, value):
+        if self._wtype == "Entry":
+            js.tkBridge.entrySet(self._id, str(value))
+        elif self._wtype in ("Checkbutton", "Radiobutton"):
+            if self._wtype == "Radiobutton":
+                js.tkBridge.setChecked(self._id, value == self._value)
+            else:
+                js.tkBridge.setChecked(self._id, bool(value))
+        else:
+            js.tkBridge.configureWidget(self._id, json.dumps({"text": str(value)}))
+
+    def pack(self, **kwargs):
+        parent_id = "root" if isinstance(self.master, Tk) else self.master._id
+        js.tkBridge.layoutWidget(self._id, parent_id, "pack", json.dumps(kwargs))
+
+    def pack_forget(self):
+        js.tkBridge.forgetWidget(self._id)
+
+    def grid(self, **kwargs):
+        parent_id = "root" if isinstance(self.master, Tk) else self.master._id
+        js.tkBridge.layoutWidget(self._id, parent_id, "grid", json.dumps(kwargs))
+
+    def grid_forget(self):
+        js.tkBridge.forgetWidget(self._id)
+
+    def place(self, **kwargs):
+        parent_id = "root" if isinstance(self.master, Tk) else self.master._id
+        js.tkBridge.layoutWidget(self._id, parent_id, "place", json.dumps(kwargs))
+
+    def place_forget(self):
+        js.tkBridge.forgetWidget(self._id)
+
+    def tkraise(self, aboveThis=None):
+        js.tkBridge.raiseWidget(self._id)
+
+    lift = tkraise
+
+    def lower(self, belowThis=None):
+        js.tkBridge.lowerWidget(self._id)
+
+    def destroy(self):
+        js.tkBridge.forgetWidget(self._id)
+
+class Tk:
+    _default_root = None
+
+    def __init__(self):
+        global _tk_widget_registry
+        _tk_widget_registry = {}
+        Tk._default_root = self
+        self._id = "root"
+        self._running = True
+        self._after_tasks = []
+        js.tkBridge.showWindow(320, 240, "tk")
+
+    def title(self, text="tk"):
+        js.tkBridge.setTitle(str(text))
+
+    def geometry(self, geo_str):
+        parts = str(geo_str).split("+")[0].split("x")
+        if len(parts) == 2:
+            w = int(parts[0])
+            h = int(parts[1])
+            js.tkBridge.setGeometry(w, h)
+
+    wm_geometry = geometry
+
+    def configure(self, **kwargs):
+        bg = kwargs.get("bg") or kwargs.get("background")
+        if bg:
+            js.tkBridge.setRootBg(str(bg))
+
+    config = configure
+
+    def grid_rowconfigure(self, index, weight=0, **kwargs):
+        pass
+
+    def grid_columnconfigure(self, index, weight=0, **kwargs):
+        pass
+
+    def after(self, ms, func=None, *args):
+        if func is not None:
+            due = time.perf_counter() + (ms / 1000.0)
+            self._after_tasks.append((due, func, args))
+
+    def quit(self):
+        self._running = False
+
+    def destroy(self):
+        self._running = False
+        js.tkBridge.hideWindow()
+
+    async def mainloop(self):
+        while self._running and not js.pygameBridge.isStopped():
+            raw = json.loads(js.tkBridge.pollEvents())
+            for ev in raw:
+                wid = ev.get("id")
+                w = _tk_widget_registry.get(wid)
+                if not w:
+                    continue
+                etype = ev.get("type")
+                if etype == "command" and callable(w._command):
+                    res = w._command()
+                    if inspect.iscoroutine(res):
+                        await res
+                elif etype == "var_sync" and isinstance(w._textvariable, _TkVar):
+                    w._textvariable._val = ev.get("value", "")
+                elif etype == "scale_change":
+                    val_str = ev.get("value", "0")
+                    val_num = float(val_str) if "." in str(val_str) else int(val_str)
+                    if isinstance(w._variable, _TkVar):
+                        w._variable._val = val_num
+                    if callable(w._command):
+                        try:
+                            res = w._command(val_str)
+                        except TypeError:
+                            res = w._command()
+                        if inspect.iscoroutine(res):
+                            await res
+                elif etype == "toggle":
+                    checked = ev.get("checked", False)
+                    if isinstance(w._variable, _TkVar):
+                        if w._wtype == "Radiobutton" and checked:
+                            w._variable.set(w._value)
+                        elif w._wtype == "Checkbutton":
+                            w._variable.set(1 if checked else 0)
+                    if callable(w._command):
+                        res = w._command()
+                        if inspect.iscoroutine(res):
+                            await res
+
+            now = time.perf_counter()
+            ready = [t for t in self._after_tasks if t[0] <= now]
+            self._after_tasks = [t for t in self._after_tasks if t[0] > now]
+            for _, fn, args in ready:
+                res = fn(*args)
+                if inspect.iscoroutine(res):
+                    await res
+
+            await js.pygameBridge.sleep(20)
+
+class Frame(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Frame", **kwargs)
+
+    def grid_rowconfigure(self, index, weight=0, **kwargs):
+        pass
+
+    def grid_columnconfigure(self, index, weight=0, **kwargs):
+        pass
+
+class Label(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Label", **kwargs)
+
+class Button(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Button", **kwargs)
+
+class Entry(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Entry", **kwargs)
+
+    def get(self):
+        return js.tkBridge.entryGet(self._id)
+
+    def delete(self, first, last=None):
+        js.tkBridge.entrySet(self._id, "")
+        if isinstance(self._textvariable, _TkVar):
+            self._textvariable._val = ""
+
+    def insert(self, index, string):
+        cur = self.get()
+        new_val = cur + str(string)
+        js.tkBridge.entrySet(self._id, new_val)
+        if isinstance(self._textvariable, _TkVar):
+            self._textvariable._val = new_val
+
+class Text(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Text", **kwargs)
+
+    def get(self, index1="1.0", index2="end"):
+        return js.tkBridge.entryGet(self._id)
+
+    def delete(self, index1="1.0", index2="end"):
+        js.tkBridge.entrySet(self._id, "")
+
+    def insert(self, index, string):
+        cur = self.get()
+        js.tkBridge.entrySet(self._id, cur + str(string))
+
+class Checkbutton(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Checkbutton", **kwargs)
+
+class Radiobutton(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Radiobutton", **kwargs)
+
+class Canvas(_TkBaseWidget):
+    def __init__(self, master=None, **kwargs):
+        super().__init__(master, "Canvas", **kwargs)
+
+    def create_rectangle(self, x1, y1, x2, y2, **kwargs):
+        js.tkBridge.canvasOp(self._id, json.dumps({
+            "type": "rect", "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "fill": kwargs.get("fill", ""), "outline": kwargs.get("outline", "#000"),
+            "width": kwargs.get("width", 1)
+        }))
+
+    def create_oval(self, x1, y1, x2, y2, **kwargs):
+        js.tkBridge.canvasOp(self._id, json.dumps({
+            "type": "oval", "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "fill": kwargs.get("fill", ""), "outline": kwargs.get("outline", "#000"),
+            "width": kwargs.get("width", 1)
+        }))
+
+    def create_line(self, x1, y1, x2, y2, **kwargs):
+        js.tkBridge.canvasOp(self._id, json.dumps({
+            "type": "line", "x1": x1, "y1": y1, "x2": x2, "y2": y2,
+            "fill": kwargs.get("fill", "#000"), "width": kwargs.get("width", 1)
+        }))
+
+    def create_text(self, x, y, **kwargs):
+        js.tkBridge.canvasOp(self._id, json.dumps({
+            "type": "text", "x": x, "y": y,
+            "text": str(kwargs.get("text", "")),
+            "fill": kwargs.get("fill", "#000"),
+            "font": kwargs.get("font", "14px Arial")
+        }))
+
+    def delete(self, tag="all"):
+        js.tkBridge.canvasOp(self._id, json.dumps({"type": "clear"}))
+
+class Scale(_TkBaseWidget):
+    def __init__(self, master=None, from_=0, to=100, orient="horizontal", command=None, variable=None, **kwargs):
+        kwargs["from_"] = from_
+        kwargs["to"] = to
+        kwargs["orient"] = orient
+        if command is not None:
+            kwargs["command"] = command
+        if variable is not None:
+            kwargs["variable"] = variable
+        super().__init__(master, "Scale", **kwargs)
+
+    def get(self):
+        val = js.tkBridge.entryGet(self._id)
+        try:
+            return float(val) if "." in str(val) else int(val)
+        except Exception:
+            return 0
+
+    def set(self, value):
+        js.tkBridge.entrySet(self._id, str(value))
+        if isinstance(self._variable, _TkVar):
+            self._variable._val = value
+
+def mainloop():
+    if Tk._default_root:
+        return Tk._default_root.mainloop()
+
+for _tk_name in [
+    "Tk", "Frame", "Label", "Button", "Entry", "Text",
+    "Checkbutton", "Radiobutton", "Canvas", "Scale",
+    "StringVar", "IntVar", "DoubleVar", "BooleanVar", "mainloop"
+]:
+    setattr(tk_mod, _tk_name, globals()[_tk_name])
+
+messagebox_mod = types.ModuleType("tkinter.messagebox")
+_nl = chr(10) + chr(10)
+def showinfo(title="Info", message=""):
+    js.window.alert(str(title) + _nl + str(message))
+def showwarning(title="Warning", message=""):
+    js.window.alert("Warning: " + str(title) + _nl + str(message))
+def showerror(title="Error", message=""):
+    js.window.alert("Error: " + str(title) + _nl + str(message))
+def askyesno(title="Question", message=""):
+    return bool(js.window.confirm(str(title) + _nl + str(message)))
+
+messagebox_mod.showinfo = showinfo
+messagebox_mod.showwarning = showwarning
+messagebox_mod.showerror = showerror
+messagebox_mod.askyesno = askyesno
+tk_mod.messagebox = messagebox_mod
+sys.modules["tkinter.messagebox"] = messagebox_mod
+sys.modules["tkinter"] = tk_mod
+
+        `);
         
         isPyodideReady = true;
-        document.getElementById("status").innerText = "Python Ready";
-        document.getElementById("status").style.color = "#50fa7b";
+        statusEl.innerText = "Python Ready";
+        statusEl.dataset.state = "ready";
+        updateStatusColor(statusEl, "ready");
         updateRunButtonState();
       } catch (err) {
         console.error(err);
-        document.getElementById("status").innerText = "Failed to load Python engine.";
-        document.getElementById("status").style.color = "#ff5555";
+        const statusEl = document.getElementById("status");
+        statusEl.innerText = "Failed to load Python engine: " + (err.message || err);
+        statusEl.dataset.state = "error";
+        updateStatusColor(statusEl, "error");
+        appendOutput("Engine startup error:\n" + (err.message || err) + "\n");
       }
     }
 
@@ -1035,12 +5009,57 @@
     async function runCode() {
       const outputDiv = document.getElementById("output");
       outputDiv.textContent = "";
+
+      window.__pygameState.stopRequested = false;
+      window.__pygameState.eventQueue = [];
+      window.__pygameState.pressedKeys = {};
+      window.__debugState.paused = false;
+      window.__debugState.stepMode = false;
+      window.__debugState.resumeResolver = null;
+      clearDebugHighlight();
+      setDebugControlsVisible(false);
+      isCodeRunning = true;
+      updateRunButtonState();
       
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
+      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && !isImageFileName(activeFile)) {
         projects[activeProject][activeFile] = editor.getValue();
       }
       
       try {
+        // On-demand fast loading for matplotlib, numpy, pandas, and pillow
+        const allProjectPyCode = Object.entries(projects[activeProject] || {})
+          .filter(([fn]) => fn.toLowerCase().endsWith(".py"))
+          .map(([, src]) => src)
+          .join("\n");
+
+        const neededPackages = [];
+        if (/\b(import\s+matplotlib|from\s+matplotlib)\b/.test(allProjectPyCode)) {
+          neededPackages.push("matplotlib");
+        }
+        if (/\b(import\s+numpy|from\s+numpy)\b/.test(allProjectPyCode)) {
+          neededPackages.push("numpy");
+        }
+        if (/\b(import\s+pandas|from\s+pandas)\b/.test(allProjectPyCode)) {
+          neededPackages.push("pandas");
+        }
+        if (/\b(import\s+PIL|from\s+PIL)\b/.test(allProjectPyCode)) {
+          neededPackages.push("pillow");
+        }
+        if (/\b(import\s+sqlite3|from\s+sqlite3)\b/.test(allProjectPyCode)) {
+          neededPackages.push("sqlite3");
+        }
+
+        if (neededPackages.length > 0) {
+          const statusEl = document.getElementById("status");
+          statusEl.innerText = `Loading ${neededPackages.join(", ")}...`;
+          statusEl.dataset.state = "loading";
+          updateStatusColor(statusEl, "loading");
+          await pyodide.loadPackage(neededPackages);
+          statusEl.innerText = "Python Ready";
+          statusEl.dataset.state = "ready";
+          updateStatusColor(statusEl, "ready");
+        }
+
         const existingFSFiles = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
         for (const filename of existingFSFiles) {
           try {
@@ -1053,45 +5072,353 @@
         
         const activeFolderFiles = projects[activeProject];
         for (const [filename, content] of Object.entries(activeFolderFiles)) {
-          pyodide.FS.writeFile(filename, content);
+          if (isImageFileName(filename) && typeof content === "string" && content.startsWith("data:image/")) {
+            const base64Part = content.split(",")[1] || "";
+            const binStr = atob(base64Part);
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) bytes[i] = binStr.charCodeAt(i);
+            pyodide.FS.writeFile(filename, bytes);
+          } else {
+            const fileContent = filename.toLowerCase().endsWith(".py") ? normalizePythonIndentation(content) : content;
+            pyodide.FS.writeFile(filename, fileContent);
+          }
         }
         
-        const userCode = projects[activeProject][activeFile];
+        const allCustomModules = new Set(['hero', 'item', 'speaker', 'my_functions', 'ball']);
+        for (const folderFiles of Object.values(projects)) {
+          for (const fname of Object.keys(folderFiles)) {
+            if (fname.toLowerCase().endsWith(".py")) {
+              allCustomModules.add(fname.slice(0, -3));
+            }
+          }
+        }
+        const moduleNamesToClear = Array.from(allCustomModules);
+
+        const userCode = normalizePythonIndentation(projects[activeProject][activeFile]);
         const wrappedCode = `
-    import ast
-    import sys
-    import builtins
-    
-    code_str = ${JSON.stringify(userCode)}
-    
-    class InputAwaitTransformer(ast.NodeTransformer):
-        def visit_Call(self, node):
-            self.generic_visit(node)
-            if isinstance(node.func, ast.Name) and node.func.id == 'input':
-                return ast.Await(value=node)
-            return node
-    
-    parsed_ast = ast.parse(code_str, filename="${activeFile}")
-    
-    async_func = ast.AsyncFunctionDef(
-        name="_user_async_main",
-        args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
-        body=parsed_ast.body,
-        decorator_list=[],
-        returns=None
+import ast
+import sys
+import os
+import builtins
+import inspect
+import importlib.abc
+import importlib.util
+import js
+
+# Reset turtle screen state between runs so each run starts with a clean canvas
+if "turtle" in sys.modules and hasattr(sys.modules["turtle"], "_reset_turtle_module"):
+    sys.modules["turtle"]._reset_turtle_module()
+
+# Configure matplotlib (if loaded) to render figures to the Plot / Image panel
+if "matplotlib" in sys.modules or "matplotlib" in ${JSON.stringify([])}:
+    pass
+try:
+    import importlib.util as _ilu
+    if _ilu.find_spec("matplotlib") is not None:
+        import os as _os
+        _os.environ["MPLBACKEND"] = "Agg"
+        import matplotlib
+        matplotlib.use("Agg", force=True)
+        import matplotlib.pyplot as _plt
+        import io as _io
+        import base64 as _b64
+
+        def _pyide_plt_show(*args, **kwargs):
+            fig = _plt.gcf()
+            if fig.get_axes():
+                buf = _io.BytesIO()
+                fig.savefig(buf, format="png", bbox_inches="tight", dpi=110)
+                buf.seek(0)
+                b64_str = _b64.b64encode(buf.read()).decode("ascii")
+                js.plotBridge.showImage("data:image/png;base64," + b64_str, "Matplotlib Figure")
+                _plt.close(fig)
+
+        _plt.show = _pyide_plt_show
+except Exception:
+    pass
+
+# Configure Pillow Image.show() (if loaded) to render directly in the Plot / Image panel
+try:
+    import importlib.util as _ilu2
+    if _ilu2.find_spec("PIL") is not None:
+        from PIL import Image as _PILImage
+        import io as _io2
+        import base64 as _b642
+
+        def _pyide_pil_show(self, title=None):
+            buf = _io2.BytesIO()
+            self.save(buf, format="PNG")
+            buf.seek(0)
+            b64_str = _b642.b64encode(buf.read()).decode("ascii")
+            js.plotBridge.showImage("data:image/png;base64," + b64_str, title or "Pillow Image Preview")
+
+        _PILImage.Image.show = _pyide_pil_show
+except Exception:
+    pass
+
+# Clear cached custom modules across all project folders so edits and folder switches reload freshly
+for mod_name in ${JSON.stringify(moduleNamesToClear)}:
+    if mod_name in sys.modules:
+        del sys.modules[mod_name]
+
+def _contains_await(nodes):
+    for n in nodes:
+        for child in ast.walk(n):
+            if isinstance(child, (ast.Await, ast.AsyncFor, ast.AsyncWith)):
+                return True
+    return False
+
+async def _maybe_await(val):
+    if inspect.iscoroutine(val):
+        return await val
+    if hasattr(val, '_async_init') and inspect.iscoroutine(val._async_init):
+        coro = val._async_init
+        delattr(val, '_async_init')
+        await coro
+    return val
+
+builtins._maybe_await = _maybe_await
+
+import json as _dbg_json
+
+def _serialize_scope_vars(scope_dict):
+    items = []
+    for _k, _v in scope_dict.items():
+        if _k.startswith("_") or _k in ("builtins", "ast", "sys", "os", "inspect", "js"):
+            continue
+        if inspect.ismodule(_v) or inspect.isfunction(_v) or inspect.isclass(_v):
+            continue
+        try:
+            _v_repr = repr(_v)
+            if len(_v_repr) > 160:
+                _v_repr = _v_repr[:157] + "..."
+            items.append({
+                "name": str(_k),
+                "type": type(_v).__name__,
+                "value": _v_repr
+            })
+        except Exception:
+            pass
+    return _dbg_json.dumps(items)
+
+async def _debug_check(line_no, local_scope):
+    if js.pygameBridge.isStopped():
+        raise KeyboardInterrupt("Program stopped by user.")
+    if js.debugBridge.shouldPause(line_no):
+        await js.debugBridge.pauseAtLine(line_no, _serialize_scope_vars(local_scope))
+        if js.pygameBridge.isStopped():
+            raise KeyboardInterrupt("Program stopped by user.")
+
+builtins._debug_check = _debug_check
+
+async def _loop_yield():
+    if js.pygameBridge.isStopped():
+        raise KeyboardInterrupt("Program stopped by user.")
+    await js.pygameBridge.sleep(0)
+
+builtins._loop_yield = _loop_yield
+
+class InputAwaitTransformer(ast.NodeTransformer):
+    def __init__(self, instrument_debug=False):
+        super().__init__()
+        self.instrument_debug = instrument_debug
+
+    def _make_debug_stmt(self, lineno):
+        return ast.Expr(
+            value=ast.Await(
+                value=ast.Call(
+                    func=ast.Attribute(value=ast.Name(id='builtins', ctx=ast.Load()), attr='_debug_check', ctx=ast.Load()),
+                    args=[
+                        ast.Constant(value=int(lineno)),
+                        ast.Call(
+                            func=ast.Attribute(value=ast.Name(id='builtins', ctx=ast.Load()), attr='locals', ctx=ast.Load()),
+                            args=[],
+                            keywords=[]
+                        )
+                    ],
+                    keywords=[]
+                )
+            )
+        )
+
+    def _instrument_block(self, stmts):
+        if not self.instrument_debug:
+            return stmts
+        new_stmts = []
+        for stmt in stmts:
+            lineno = getattr(stmt, 'lineno', None)
+            if lineno and not isinstance(stmt, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom, ast.Global, ast.Nonlocal)):
+                new_stmts.append(self._make_debug_stmt(lineno))
+            new_stmts.append(stmt)
+        return new_stmts
+
+    def visit_If(self, node):
+        self.generic_visit(node)
+        node.body = self._instrument_block(node.body)
+        node.orelse = self._instrument_block(node.orelse)
+        return node
+
+    def visit_For(self, node):
+        self.generic_visit(node)
+        node.body = self._instrument_block(node.body)
+        node.orelse = self._instrument_block(node.orelse)
+        return node
+
+    def visit_While(self, node):
+        self.generic_visit(node)
+        node.body = self._instrument_block(node.body)
+        node.orelse = self._instrument_block(node.orelse)
+        # Yield control to the browser event loop on each iteration so pygame loops never freeze the tab
+        yield_stmt = ast.Expr(
+            value=ast.Await(
+                value=ast.Call(
+                    func=ast.Attribute(value=ast.Name(id='builtins', ctx=ast.Load()), attr='_loop_yield', ctx=ast.Load()),
+                    args=[],
+                    keywords=[]
+                )
+            )
+        )
+        node.body.append(yield_stmt)
+        return node
+
+    def visit_FunctionDef(self, node):
+        self.generic_visit(node)
+        if self.instrument_debug and node.name != '__init__':
+            node.body = self._instrument_block(node.body)
+        if _contains_await(node.body):
+            if node.name == '__init__':
+                async_helper = ast.AsyncFunctionDef(
+                    name='_async_init_body',
+                    args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
+                    body=node.body,
+                    decorator_list=[],
+                    returns=None
+                )
+                self_name = node.args.args[0].arg if node.args.args else 'self'
+                assign_coro = ast.Assign(
+                    targets=[ast.Attribute(value=ast.Name(id=self_name, ctx=ast.Load()), attr='_async_init', ctx=ast.Store())],
+                    value=ast.Call(func=ast.Name(id='_async_init_body', ctx=ast.Load()), args=[], keywords=[])
+                )
+                node.body = [async_helper, assign_coro]
+                return node
+            return ast.AsyncFunctionDef(
+                name=node.name,
+                args=node.args,
+                body=node.body,
+                decorator_list=node.decorator_list,
+                returns=node.returns,
+                type_comment=getattr(node, 'type_comment', None)
+            )
+        return node
+
+    def visit_Call(self, node):
+        self.generic_visit(node)
+        if isinstance(node.func, ast.Name) and node.func.id == 'input':
+            return ast.Await(value=node)
+        # Wrap user/module function/constructor calls so async functions, async __init__, and pygame clock/delay get awaited automatically
+        if isinstance(node.func, (ast.Name, ast.Attribute)):
+            if isinstance(node.func, ast.Name) and node.func.id in (
+                'print', 'len', 'type', 'int', 'float', 'str', 'bool', 'list',
+                'dict', 'set', 'tuple', 'range', 'open', 'super', 'isinstance', 'issubclass'
+            ):
+                return node
+            wrapped_call = ast.Call(
+                func=ast.Attribute(value=ast.Name(id='builtins', ctx=ast.Load()), attr='_maybe_await', ctx=ast.Load()),
+                args=[node],
+                keywords=[]
+            )
+            return ast.Await(value=wrapped_call)
+        return node
+
+class _PyIDEModuleLoader(importlib.abc.SourceLoader):
+    def __init__(self, fullname, path):
+        self.fullname = fullname
+        self.path = path
+
+    def get_filename(self, fullname):
+        return self.path
+
+    def get_data(self, path):
+        with open(path, 'rb') as f:
+            return f.read()
+
+    def exec_module(self, module):
+        source = self.get_data(self.path).decode('utf-8')
+        parsed = ast.parse(source, filename=self.path)
+        transformed = InputAwaitTransformer().visit(parsed)
+        transformed.body.insert(0, ast.Import(names=[ast.alias(name='builtins', asname=None)]))
+        ast.fix_missing_locations(transformed)
+        code_obj = compile(transformed, filename=self.path, mode='exec')
+        exec(code_obj, module.__dict__)
+
+class _PyIDEModuleFinder(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path, target=None):
+        if path is None:
+            candidate = os.path.abspath(fullname + '.py')
+            if os.path.isfile(candidate):
+                return importlib.util.spec_from_loader(fullname, _PyIDEModuleLoader(fullname, candidate))
+        return None
+
+sys.meta_path = [f for f in sys.meta_path if not isinstance(f, _PyIDEModuleFinder)]
+sys.meta_path.insert(0, _PyIDEModuleFinder())
+
+code_str = ${JSON.stringify(userCode)}
+parsed_ast = ast.parse(code_str, filename="${activeFile}")
+
+_ret_locals = ast.Return(
+    value=ast.Call(
+        func=ast.Attribute(value=ast.Name(id='builtins', ctx=ast.Load()), attr='locals', ctx=ast.Load()),
+        args=[],
+        keywords=[]
     )
-    
-    transformer = InputAwaitTransformer()
-    transformed_func = transformer.visit(async_func)
-    
-    mod = ast.Module(body=[transformed_func], type_ignores=[])
-    ast.fix_missing_locations(mod)
-    
-    globs = {"__name__": "__main__"}
-    exec(compile(mod, filename="${activeFile}", mode="exec"), globs)
-    await globs["_user_async_main"]()
+)
+_main_body = list(parsed_ast.body) + [_ret_locals]
+
+async_func = ast.AsyncFunctionDef(
+    name="_user_async_main",
+    args=ast.arguments(posonlyargs=[], args=[], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
+    body=_main_body,
+    decorator_list=[],
+    returns=None
+)
+
+_has_breakpoints = (not js.isEssentialsMode()) and (len(list(js.getActiveBreakpointSet())) > 0)
+transformer = InputAwaitTransformer(instrument_debug=_has_breakpoints)
+transformed_func = transformer.visit(async_func)
+if _has_breakpoints:
+    # Instrument top-level statements (excluding the final return locals())
+    _body_without_ret = transformed_func.body[:-1]
+    _ret_stmt = transformed_func.body[-1]
+    transformed_func.body = transformer._instrument_block(_body_without_ret) + [_ret_stmt]
+
+mod = ast.Module(body=[ast.Import(names=[ast.alias(name='builtins', asname=None)]), transformed_func], type_ignores=[])
+ast.fix_missing_locations(mod)
+
+globs = {"__name__": "__main__"}
+exec(compile(mod, filename="${activeFile}", mode="exec"), globs)
+_user_vars = await globs["_user_async_main"]() or {}
+
+# Collect user variables & lists for the AP CSP Variable Watcher
+_trace_items = []
+for _k, _v in _user_vars.items():
+    if _k.startswith("_") or _k in ("builtins", "ast", "sys", "os", "inspect", "js"):
+        continue
+    if inspect.ismodule(_v) or inspect.isfunction(_v) or inspect.isclass(_v):
+        continue
+    try:
+        _v_repr = repr(_v)
+        if len(_v_repr) > 160:
+            _v_repr = _v_repr[:157] + "..."
+        _trace_items.append({
+            "name": str(_k),
+            "type": type(_v).__name__,
+            "value": _v_repr
+        })
+    except Exception:
+        pass
+js.updateTraceTable(json.dumps(_trace_items))
     `;
-    
+
         await pyodide.runPythonAsync(wrappedCode);
         
         const filesInPyodide = pyodide.FS.readdir('.').filter(f => !f.startsWith('.'));
@@ -1099,8 +5426,17 @@
           try {
             const stat = pyodide.FS.stat(filename);
             if (pyodide.FS.isFile(stat.mode) && !pyodide.FS.isDir(stat.mode)) {
-              const content = pyodide.FS.readFile(filename, { encoding: 'utf8' });
-              projects[activeProject][filename] = content;
+              if (isImageFileName(filename)) {
+                const bytes = pyodide.FS.readFile(filename);
+                let binStr = "";
+                for (let i = 0; i < bytes.length; i++) binStr += String.fromCharCode(bytes[i]);
+                const ext = filename.toLowerCase().split(".").pop();
+                const mime = (ext === "jpg" || ext === "jpeg") ? "image/jpeg" : (ext === "gif" ? "image/gif" : "image/png");
+                projects[activeProject][filename] = `data:${mime};base64,${btoa(binStr)}`;
+              } else {
+                const content = pyodide.FS.readFile(filename, { encoding: 'utf8' });
+                projects[activeProject][filename] = content;
+              }
             }
           } catch (err) {}
         }
@@ -1108,7 +5444,25 @@
         renderSidebar();
         
       } catch (err) {
-        appendOutput(`\nRuntime Error:\n${err.message}`);
+        if (!String(err.message).includes("Program stopped by user")) {
+          appendOutput(`\nRuntime Error:\n${err.message}`);
+        } else {
+          appendOutput(`\n[Program stopped]\n`);
+        }
+      } finally {
+        isCodeRunning = false;
+        window.__debugState.paused = false;
+        window.__debugState.stepMode = false;
+        window.__debugState.resumeResolver = null;
+        clearDebugHighlight();
+        setDebugControlsVisible(false);
+        const statusEl = document.getElementById("status");
+        if (statusEl && isPyodideReady) {
+          statusEl.innerText = "Python Ready";
+          statusEl.dataset.state = "ready";
+          updateStatusColor(statusEl, "ready");
+        }
+        updateRunButtonState();
       }
     }
 
@@ -1122,8 +5476,47 @@
       const cmWrapper = docClone.querySelector(".CodeMirror");
       if (cmWrapper) cmWrapper.remove();
 
+      const sidebarTree = docClone.querySelector("#sidebar-tree");
+      if (sidebarTree) sidebarTree.innerHTML = "";
+
       const textarea = docClone.querySelector("#code-editor");
       if (textarea) textarea.value = "";
+
+      const editorPane = docClone.querySelector("#editor-pane");
+      if (editorPane) editorPane.removeAttribute("style");
+
+      const outputPane = docClone.querySelector("#output-pane");
+      if (outputPane) outputPane.removeAttribute("style");
+
+      const pygameContainer = docClone.querySelector("#pygame-container");
+      if (pygameContainer) pygameContainer.style.display = "none";
+
+      const clearCanvasBtn = docClone.querySelector("#clear-canvas-btn");
+      if (clearCanvasBtn) clearCanvasBtn.style.display = "none";
+
+      const tkContainer = docClone.querySelector("#tk-container");
+      if (tkContainer) tkContainer.style.display = "none";
+
+      const hideTkBtn = docClone.querySelector("#hide-tk-btn");
+      if (hideTkBtn) hideTkBtn.style.display = "none";
+
+      const tkRootMount = docClone.querySelector("#tk-root-mount");
+      if (tkRootMount) tkRootMount.innerHTML = "";
+
+      const plotContainer = docClone.querySelector("#plot-container");
+      if (plotContainer) plotContainer.style.display = "none";
+
+      const hidePlotBtn = docClone.querySelector("#hide-plot-btn");
+      if (hidePlotBtn) hidePlotBtn.style.display = "none";
+
+      const plotOutputImg = docClone.querySelector("#plot-output-img");
+      if (plotOutputImg) plotOutputImg.removeAttribute("src");
+
+      const traceContainer = docClone.querySelector("#trace-container");
+      if (traceContainer) traceContainer.style.display = "none";
+
+      const stopBtn = docClone.querySelector("#stop-btn");
+      if (stopBtn) stopBtn.style.display = "none";
 
       const embeddedScript = docClone.querySelector("#embedded-projects");
       if (embeddedScript) {
@@ -1136,7 +5529,8 @@
       const statusSpan = docClone.querySelector("#status");
       if (statusSpan) {
         statusSpan.textContent = "Loading Python Runtime...";
-        statusSpan.style.color = "#f1fa8c";
+        statusSpan.dataset.state = "loading";
+        statusSpan.style.color = document.body.classList.contains("light-mode") ? "#b45309" : "#f1fa8c";
       }
 
       const runBtn = docClone.querySelector("#run-btn");
@@ -1165,60 +5559,4 @@
   </script>
 
 
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    </body></html>
+      </body></html>
