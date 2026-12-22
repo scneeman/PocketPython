@@ -931,6 +931,31 @@
       color: #50fa7b;
     }
 
+.file-item {
+      border-top: 2px solid transparent;
+      border-bottom: 2px solid transparent;
+    }
+
+    .file-item.dragging {
+      opacity: 0.45;
+    }
+
+    .file-item.drag-over-top {
+      border-top: 2px solid #50fa7b;
+    }
+
+    .file-item.drag-over-bottom {
+      border-bottom: 2px solid #50fa7b;
+    }
+
+    body.light-mode .file-item.drag-over-top {
+      border-top-color: #0d6efd;
+    }
+
+    body.light-mode .file-item.drag-over-bottom {
+      border-bottom-color: #0d6efd;
+    }
+
     .context-menu {
       position: absolute;
       background: #282a36;
@@ -1576,7 +1601,7 @@
 
     <div class="editor-section" id="editor-pane">
       <div class="section-header">
-        <span id="editor-header">Editor — image_lab / main.py</span>
+        <span id="editor-header">Editor — Demo / main.py</span>
         <div class="font-controls">
           <button class="font-btn full-tool-only" id="clear-bp-btn" onclick="clearAllBreakpoints()" title="Clear All Breakpoints" style="display: none; margin-right: 4px; color: rgb(255, 85, 85);">● Clear BPs</button>
           <button class="font-btn full-tool-only" onclick="triggerFindReplace()" title="Find &amp; Replace (Ctrl+H / Ctrl+F)" style="margin-right: 6px;">🔁 Replace</button>
@@ -1673,6 +1698,9 @@
 
 <!-- embedded projects here -->
 
+
+
+
   <script id="embedded-projects" type="application/json">
 {
   "Demo": {
@@ -1684,6 +1712,11 @@
   },
   "DemoPygame": {
     "main.py": "import pygame\nimport random\n\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\n\nfont = pygame.font.SysFont(\"Arial\", 20)\ninstructions = font.render(\"Press the space bar to change the color\", True, (0, 0, 0))\n\nx = 250\ny = 175\nvx = 3\nvy = 2\nradius = 20\ncolor = (220, 50, 70)\n\nrunning = True\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n        if event.type == pygame.KEYDOWN:\n            if event.key == pygame.K_SPACE:\n                r = random.randint(0, 255)\n                g = random.randint(0, 255)\n                b = random.randint(0, 255)\n                color = (r, g, b)\n\n    # Move the ball\n    x = x + vx\n    y = y + vy\n\n    # Bounce off the walls\n    if x - radius <= 0 or x + radius >= 500:\n        vx = -vx\n    if y - radius <= 0 or y + radius >= 350:\n        vy = -vy\n\n    # Draw everything\n    screen.fill((255, 255, 255))\n    screen.blit(instructions, (20, 20))\n    pygame.draw.circle(screen, color, (x, y), radius)\n    pygame.display.flip()\n    pygame.time.delay(10)\n\npygame.quit()"
+  },
+  "DemoPlatformer": {
+    "main.py": "'''\nAdditions:\nenemy class, enemy\n'''\n\nimport pygame\nfrom player import Player\nfrom platform import Platform \n\n\n# --- Main Game Setup ---\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\npygame.display.set_caption(\"OOP Platformer\")\n\nplayer1 = Player(50, 200)\n\nplatforms = [\n    Platform(0, 320, 500, 30),      # Ground floor\n    Platform(120, 240, 100, 15),    # Low ledge\n    Platform(280, 170, 100, 15),    # Middle ledge\n    Platform(100, 110, 100, 15)     # High ledge\n]\n\n\n# --- Game Loop (Input -> Update -> Draw) ---\nrunning = True\nwhile running:\n    # 1. Handle events\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n\n    keys = pygame.key.get_pressed()\n\n    # 2. Update objects\n    player1.move(keys, platforms)\n    \n    \n\n    # 3. Draw everything\n    screen.fill((240, 245, 255))\n    for plat in platforms:\n        plat.draw(screen)\n    player1.draw(screen)\n    \n\n    pygame.display.flip()\n    pygame.time.delay(16)\n\npygame.quit()",
+    "platform.py": "import pygame\n\nclass Platform:\n    def __init__(self, x, y, width, height):\n        self.x = x\n        self.y = y\n        self.width = width\n        self.height = height\n        self.rect = pygame.Rect(self.x, self.y, self.width, self.height)\n        self.color = (80, 160, 80)\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n\n\n",
+    "player.py": "import pygame\n\n\nclass Player:\n    def __init__(self, x, y):\n        self.rect = pygame.Rect(x, y, 30, 30)\n        # we can access using self.rect\n        # for example: self.rect.x or self.rect.width\n        self.color = (50, 120, 220)\n        self.speed_x = 4\n        self.vy = 0\n        self.gravity = 0.5\n        self.jump_power = -10\n        self.on_ground = False\n\n    def move(self, keys, platforms):\n        # 1. Left and Right movement\n        if keys[pygame.K_LEFT]:\n            self.rect.x = self.rect.x - self.speed_x\n        if keys[pygame.K_RIGHT]:\n            self.rect.x = self.rect.x + self.speed_x\n\n        # Jump when Space is pressed and standing on a platform\n        if keys[pygame.K_SPACE] and self.on_ground:\n            self.vy = self.jump_power\n            self.on_ground = False\n\n        # Keep player inside left/right screen edges\n        if self.rect.x < 0:\n            self.rect.x = 0\n        if self.rect.x > 470:\n            self.rect.x = 470\n\n        # 2. Apply gravity and move vertically\n        self.vy = self.vy + self.gravity\n        self.rect.y = self.rect.y + int(self.vy)\n\n        # 3. Check platform collisions (landing on top)\n        self.on_ground = False\n        for plat in platforms:\n            if self.rect.colliderect(plat.rect) and self.vy >= 0:\n                if self.rect.bottom - self.vy <= plat.rect.top + 10:\n                    self.rect.bottom = plat.rect.top\n                    self.vy = 0\n                    self.on_ground = True\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n    \n\n    \n    \n    # DONE check if player collides with circular enemy\n    def check_hit_enemy(self, enemy):\n        top = False\n        other = False\n        if (self.rect.right > enemy.x-enemy.size) and (self.rect.left < enemy.x+enemy.size):\n            if (self.rect.bottom > enemy.y-enemy.size) and (self.rect.bottom < enemy.y):\n                top = True\n            # if bottom of player is below middle of enemy\n            elif (self.rect.bottom > enemy.y) and (self.rect.bottom < enemy.y+enemy.size):\n                other = True\n        return top, other"
   },
   "DemoTurtle": {
     "main.py": "import turtle\n\nscreen = turtle.Screen()\nscreen.bgcolor(\"white\")\n\nt = turtle.Turtle()\nt.shape(\"turtle\")\nt.color(\"blue\")\nt.pensize(3)\nt.speed(5)\n\nfor i in range(4):\n    t.forward(100)\n    t.right(90)\n\nt.penup()\nt.goto(-60, -40)\nt.pendown()\nt.color(\"red\")\nt.circle(50)\n\nturtle.done()\n"
@@ -2843,32 +2876,80 @@
           if (!isEssentialsMode()) cm.execCommand("replace");
         }
       },
-      hintOptions: {
-        completeSingle: false,
-        hint: function(cm, options) {
-          const cur = cm.getCursor();
-          const token = cm.getTokenAt(cur);
-          const start = token.start;
-          const end = cur.ch;
-          const line = cur.line;
-          const word = token.string.trim();
+      
+hintOptions: {
+     completeSingle: false,
+     hint: function(cm, options) {
+       const cur = cm.getCursor();
+       const token = cm.getTokenAt(cur);
+       const start = token.start;
+       const end = cur.ch;
+       const line = cur.line;
+       const word = token.string.trim();
 
-          const anywordList = CodeMirror.hint.anyword(cm, options);
-          const suggestions = anywordList ? anywordList.list : [];
+       // Only suggest once at least 3 characters of the current keyword are typed
+       if (word.length < 3 || !/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(word)) {
+         return { list: [], from: CodeMirror.Pos(line, start), to: CodeMirror.Pos(line, end) };
+       }
 
-          const combined = new Set([...pythonKeywordsAndBuiltins, ...suggestions]);
+       const currentCode = cm.getValue();
+       const wordSet = new Set(pythonKeywordsAndBuiltins);
 
-          const list = Array.from(combined).filter(item => {
-            return item.toLowerCase().startsWith(word.toLowerCase());
-          });
+       // Helper: extract valid identifier words from a string of Python code
+       const addWordsFromCode = (code) => {
+         const matches = code.match(/\b[a-zA-Z_][a-zA-Z0-9_]*\b/g);
+         if (matches) {
+           for (const m of matches) {
+             wordSet.add(m);
+           }
+         }
+       };
 
-          return {
-            list: list,
-            from: CodeMirror.Pos(line, start),
-            to: CodeMirror.Pos(line, end)
-          };
-        }
-      }
+       // 1. Add words from the current file only
+       addWordsFromCode(currentCode);
+
+       // 2. Find local imports in the current file and add words from those files (same project only)
+       const projectFiles = projects[activeProject] || {};
+       const importedModules = new Set();
+
+       // Matches: import mod1, mod2 as m
+       const importRegex = /^\s*import\s+(.+)$/gm;
+       let match;
+       while ((match = importRegex.exec(currentCode)) !== null) {
+         match[1].split(",").forEach(part => {
+           const modName = part.trim().split(/\s+as\s+/)[0].trim().split(".")[0];
+           if (modName) importedModules.add(modName);
+         });
+       }
+
+       // Matches: from mod import something
+       const fromRegex = /^\s*from\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+import\s+/gm;
+       while ((match = fromRegex.exec(currentCode)) !== null) {
+         importedModules.add(match[1].trim());
+       }
+
+       for (const modName of importedModules) {
+         const fileName = modName + ".py";
+         if (projectFiles[fileName] && typeof projectFiles[fileName] === "string") {
+           addWordsFromCode(projectFiles[fileName]);
+         }
+       }
+
+       const list = Array.from(wordSet).filter(item => {
+         return item.toLowerCase().startsWith(word.toLowerCase()) && item !== word;
+       });
+
+       return {
+         list: list,
+         from: CodeMirror.Pos(line, start),
+         to: CodeMirror.Pos(line, end)
+       };
+     }
+   }
+
+
+
+
     });
 
     // --- Visual Breakpoints & Line-by-Line Step Debugger ---
@@ -3136,11 +3217,16 @@
       }
     }
 
-    editor.on("inputRead", function(cm, change) {
-      if (change.text[0] && change.text[0].match(/[a-zA-Z]/)) {
-        cm.showHint({completeSingle: false});
-      }
-    });
+editor.on("inputRead", function(cm, change) {
+   if (change.text[0] && change.text[0].match(/[a-zA-Z0-9_]/)) {
+     const cur = cm.getCursor();
+     const token = cm.getTokenAt(cur);
+     const word = token.string.trim();
+     if (word.length >= 3 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(word)) {
+       cm.showHint({ completeSingle: false });
+     }
+   }
+ });
 
     function initResizers() {
       const resizer1 = document.getElementById("resizer-1");
@@ -3258,7 +3344,7 @@
 
     function createNewFile(targetProject = activeProject) {
       if (!projects[targetProject]) {
-        alert("Please select or create a folder first.");
+        alert("Select or create a folder first.");
         return;
       }
 
@@ -3282,7 +3368,7 @@
 
     function triggerFileUpload() {
       if (!projects[activeProject]) {
-        alert("Please select or create a folder first.");
+        alert("Select or create a folder first.");
         return;
       }
       const input = document.getElementById("file-upload-input");
@@ -3339,7 +3425,7 @@
         }
 
         if (!projects[activeProject]) {
-          alert("Please select or create a folder first.");
+          alert("Select or create a folder first.");
           return;
         }
 
@@ -3368,7 +3454,7 @@
         projects[activeProject][activeFile] = editor.getValue();
       }
       if (!window.JSZip) {
-        alert("ZIP library still loading. Please try again in a moment.");
+        alert("ZIP library still loading. Try again in a moment.");
         return;
       }
       const zip = new JSZip();
@@ -3554,6 +3640,29 @@
       renderSidebar();
     }
 
+
+let draggedFileInfo = null; // { project: projName, file: fileName }
+
+    function reorderFiles(projName, sourceFile, targetFile, insertAfter) {
+      if (!projName || !sourceFile || !targetFile || sourceFile === targetFile) return;
+      const folder = projects[projName];
+      if (!folder) return;
+
+      const entries = Object.entries(folder);
+      const sourceIndex = entries.findIndex(([k]) => k === sourceFile);
+      if (sourceIndex === -1) return;
+
+      const [movedEntry] = entries.splice(sourceIndex, 1);
+      let targetIndex = entries.findIndex(([k]) => k === targetFile);
+      if (targetIndex === -1) return;
+
+      if (insertAfter) targetIndex += 1;
+      entries.splice(targetIndex, 0, movedEntry);
+
+      projects[projName] = Object.fromEntries(entries);
+      renderSidebar();
+    }
+
     function renderSidebar() {
       const treeContainer = document.getElementById("sidebar-tree");
       treeContainer.innerHTML = "";
@@ -3643,6 +3752,61 @@
         for (const fileName of Object.keys(files)) {
           const fileItem = document.createElement("li");
           fileItem.className = "file-item";
+fileItem.draggable = true;
+
+          fileItem.addEventListener("dragstart", (e) => {
+            e.stopPropagation(); // prevent folder drag
+            draggedFileInfo = { project: projName, file: fileName };
+            draggedFolderName = null;
+            fileItem.classList.add("dragging");
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", fileName);
+          });
+
+          fileItem.addEventListener("dragend", () => {
+            draggedFileInfo = null;
+            document.querySelectorAll(".file-item").forEach((el) => {
+              el.classList.remove("dragging", "drag-over-top", "drag-over-bottom");
+            });
+          });
+
+          fileItem.addEventListener("dragover", (e) => {
+            if (
+              !draggedFileInfo ||
+              draggedFileInfo.project !== projName ||
+              draggedFileInfo.file === fileName
+            ) {
+              return;
+            }
+            e.preventDefault();
+            e.stopPropagation(); // keep folder highlight from triggering
+            e.dataTransfer.dropEffect = "move";
+            const rect = fileItem.getBoundingClientRect();
+            const isBelowMid = (e.clientY - rect.top) > (rect.height / 2);
+            fileItem.classList.toggle("drag-over-top", !isBelowMid);
+            fileItem.classList.toggle("drag-over-bottom", isBelowMid);
+          });
+
+          fileItem.addEventListener("dragleave", (e) => {
+            if (!fileItem.contains(e.relatedTarget)) {
+              fileItem.classList.remove("drag-over-top", "drag-over-bottom");
+            }
+          });
+
+          fileItem.addEventListener("drop", (e) => {
+            if (
+              !draggedFileInfo ||
+              draggedFileInfo.project !== projName ||
+              draggedFileInfo.file === fileName
+            ) {
+              return;
+            }
+            e.preventDefault();
+            e.stopPropagation();
+            const insertAfter = fileItem.classList.contains("drag-over-bottom");
+            fileItem.classList.remove("drag-over-top", "drag-over-bottom");
+            reorderFiles(projName, draggedFileInfo.file, fileName, insertAfter);
+          });
           if (projName === activeProject && fileName === activeFile) {
             fileItem.classList.add("active");
           }
@@ -6068,13 +6232,34 @@ js.updateTraceTable(json.dumps(_trace_items))
       }
     }
 
-    function saveSelfHTML() {
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
-        projects[activeProject][activeFile] = editor.getValue();
+function saveSelfHTML() {
+  if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && !isImageFileName(activeFile)) {
+    projects[activeProject][activeFile] = editor.getValue();
+  }
+
+  // Build a copy of projects without image files
+  const projectsToSave = {};
+  const excludedImages = [];
+
+  for (const [projName, files] of Object.entries(projects)) {
+    projectsToSave[projName] = {};
+    for (const [fname, content] of Object.entries(files)) {
+      if (isImageFileName(fname)) {
+        excludedImages.push(`${projName}/${fname}`);
+      } else {
+        projectsToSave[projName][fname] = content;
       }
+    }
+  }
 
-      const docClone = document.documentElement.cloneNode(true);
+  if (excludedImages.length > 0) {
+    alert(
+      "Warning: The following image file(s) will NOT be included in the downloaded HTML state because they increase the file size too much.\n\nSave them elsewhere if needed:\n\n" +
+      excludedImages.join("\n")
+    );
+  }
 
+  const docClone = document.documentElement.cloneNode(true);
       const cmWrapper = docClone.querySelector(".CodeMirror");
       if (cmWrapper) cmWrapper.remove();
 
@@ -6131,7 +6316,7 @@ js.updateTraceTable(json.dumps(_trace_items))
 
       const embeddedScript = docClone.querySelector("#embedded-projects");
       if (embeddedScript) {
-        embeddedScript.textContent = "\n" + JSON.stringify(projects, null, 2) + "\n";
+        embeddedScript.textContent = "\n" + JSON.stringify(projectsToSave, null, 2) + "\n";
       }
 
       const outputDiv = docClone.querySelector("#output");
