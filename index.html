@@ -1056,6 +1056,23 @@
       color: #212529 !important;
       border-color: #ced4da !important;
     }
+
+
+    body.light-mode #export-modal > div {
+      background: #ffffff !important;
+      border-color: #ced4da !important;
+    }
+
+    body.light-mode #export-modal-desc {
+      color: #212529 !important;
+    }
+
+    body.light-mode #export-modal-textarea {
+      background: #f8f9fa !important;
+      color: #212529 !important;
+      border-color: #ced4da !important;
+    }
+
   </style>
 </head>
 <body class="essentials-mode" onclick="hideContextMenu()">
@@ -1194,6 +1211,24 @@
       <label id="input-modal-prompt" style="font-family: monospace; color: #f8f8f2; font-size: 14px;">type something:</label>
       <input type="text" id="input-modal-field" style="background: #191a21; color: #f8f8f2; border: 1px solid #6272a4; padding: 8px; border-radius: 4px; font-family: monospace; font-size: 14px;">
       <button id="input-modal-submit" style="background: #50fa7b; color: #282a36; font-weight: bold; padding: 6px; border: none; border-radius: 4px; cursor: pointer;">Submit</button>
+    </div>
+  </div>
+
+  <!-- Export / Google Sites Fallback Modal -->
+  <div id="export-modal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75); align-items: center; justify-content: center; z-index: 10000;">
+    <div style="background: #282a36; border: 1px solid #6272a4; padding: 18px; border-radius: 8px; width: min(560px, 92vw); display: flex; flex-direction: column; gap: 10px;">
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <strong id="export-modal-title" style="color: #50fa7b; font-size: 14px;">Save / Copy Export</strong>
+        <button class="font-btn" onclick="document.getElementById('export-modal').style.display='none'">✕</button>
+      </div>
+      <p id="export-modal-desc" style="font-size: 12.5px; color: #f8f8f2; line-height: 1.4;">
+        Your browser or host (such as Google Sites) blocked the direct file download. Copy the content below and save it locally:
+      </p>
+      <textarea id="export-modal-textarea" readonly style="width: 100%; height: 220px; background: #191a21; color: #f8f8f2; border: 1px solid #6272a4; border-radius: 4px; padding: 8px; font-family: monospace; font-size: 12px; resize: vertical;"></textarea>
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button id="export-modal-copy-btn" style="background: #50fa7b; color: #282a36; padding: 6px 14px; border-radius: 4px; border: none; font-weight: bold; cursor: pointer;">📋 Copy to Clipboard</button>
+        <button class="theme-btn" onclick="document.getElementById('export-modal').style.display='none'">Close</button>
+      </div>
     </div>
   </div>
 
@@ -3058,7 +3093,7 @@ editor.on("inputRead", function(cm, change) {
       }
     }
 
-    async function downloadFolderAsZip(projName) {
+async function downloadFolderAsZip(projName) {
       if (!projects[projName]) return;
       if (projName === activeProject && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
         projects[activeProject][activeFile] = editor.getValue();
@@ -3077,13 +3112,7 @@ editor.on("inputRead", function(cm, change) {
         }
       }
       const blob = await zip.generateAsync({ type: "blob" });
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = `${projName}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
+      safeTriggerDownload(blob, `${projName}.zip`, null);
     }
 
 async function downloadAllProjectsAsZip() {
@@ -3147,17 +3176,21 @@ const now = new Date();
       projects[projName][fileName] = editor.getValue();
     }
     const content = projects[projName][fileName];
-    const a = document.createElement("a");
     if (isImageFileName(fileName) && typeof content === "string" && content.startsWith("data:image/")) {
+      if (isInsideRestrictedIframe()) {
+        alert("Google Sites blocks direct image downloads. Right-click the image in the preview pane and choose 'Save image as...'.");
+        return;
+      }
+      const a = document.createElement("a");
       a.href = content;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     } else {
       const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-      a.href = URL.createObjectURL(blob);
+      safeTriggerDownload(blob, fileName, content);
     }
-    a.download = fileName;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
   }
 
  function renameFolder(oldName) {
@@ -6193,15 +6226,83 @@ const docClone = document.documentElement.cloneNode(true);
 
       const updatedHTML = "<!DOCTYPE html>\n" + docClone.outerHTML;
       const blob = new Blob([updatedHTML], { type: "text/html" });
+      safeTriggerDownload(blob, filename, updatedHTML);
+      hasUnsavedChanges = false;
+    }
+
+
+    function isInsideRestrictedIframe() {
+      try {
+        return window.self !== window.top;
+      } catch (e) {
+        return true; // Cross-origin iframe (e.g., Google Sites)
+      }
+    }
+
+    function showExportModal(title, description, textContent, filenameHint) {
+      const modal = document.getElementById("export-modal");
+      const titleEl = document.getElementById("export-modal-title");
+      const descEl = document.getElementById("export-modal-desc");
+      const textarea = document.getElementById("export-modal-textarea");
+      const copyBtn = document.getElementById("export-modal-copy-btn");
+
+      titleEl.textContent = title;
+      descEl.textContent = description + (filenameHint ? ` (Recommended filename: ${filenameHint})` : "");
+      textarea.value = textContent;
+      modal.style.display = "flex";
+
+      copyBtn.textContent = "📋 Copy to Clipboard";
+      copyBtn.onclick = async () => {
+        textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
+        try {
+          await navigator.clipboard.writeText(textContent);
+          copyBtn.textContent = "✅ Copied!";
+        } catch (err) {
+          // Fallback for restricted iframes without clipboard-write permission
+          try {
+            document.execCommand("copy");
+            copyBtn.textContent = "✅ Copied!";
+          } catch (e) {
+            copyBtn.textContent = "Press Ctrl+C / Cmd+C";
+          }
+        }
+        setTimeout(() => { copyBtn.textContent = "📋 Copy to Clipboard"; }, 2500);
+      };
+    }
+
+    function safeTriggerDownload(blob, filename, fallbackText = null) {
+      // If running inside Google Sites / cross-origin iframe, show the copy modal instead of failing silently
+      if (isInsideRestrictedIframe()) {
+        if (fallbackText !== null) {
+          showExportModal(
+            `Export ${filename}`,
+            "Google Sites blocks direct file downloads from embedded apps. Copy this code, paste it into Notepad / TextEdit / VS Code, and save it as the filename below.",
+            fallbackText,
+            filename
+          );
+        } else {
+          // Binary files (like .zip) cannot be pasted as plain text
+          alert(
+            `Google Sites blocks downloading "${filename}" from an embedded iframe.\n\n` +
+            `To export your projects:\n` +
+            `• Right-click the project or open Pocket Python directly in its own browser tab (not inside Google Sites), OR\n` +
+            `• Use "Save IDE State (.html)" to copy the full IDE source.`
+          );
+        }
+        return false;
+      }
+
+      // Normal standalone download
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = filename;
-      
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(a.href);
-      hasUnsavedChanges = false;
+      URL.revokeObjectURL(url);
+      return true;
     }
 
     window.addEventListener("beforeunload", function (e) {
