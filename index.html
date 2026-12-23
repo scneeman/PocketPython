@@ -3179,7 +3179,7 @@ async function downloadAllProjectsAsZip() {
       document.body.removeChild(a);
     } else {
       const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-      safeTriggerDownload(blob, fileName);
+      safeTriggerDownload(blob, fileName, content);
     }
   }
 
@@ -3218,7 +3218,10 @@ async function downloadAllProjectsAsZip() {
       }
       projects[folder] = updatedFiles;
 
-      if (activeProject === folder && activeFile === oldName) activeFile = cleanName;
+      if (activeProject === folder && activeFile === oldName) {
+        activeFile = cleanName;
+        displayActiveFileInEditor();
+      }
       hasUnsavedChanges = true;
       renderSidebar();
       updateHeader();
@@ -6259,7 +6262,7 @@ js.updateTraceTable(json.dumps(_trace_items))
 
     const updatedHTML = "<!DOCTYPE html>\n" + docClone.outerHTML;
     const blob = new Blob([updatedHTML], { type: "text/html" });
-    safeTriggerDownload(blob, filename);
+    safeTriggerDownload(blob, filename, updatedHTML);
     hasUnsavedChanges = false;
   }
 
@@ -6304,7 +6307,16 @@ js.updateTraceTable(json.dumps(_trace_items))
       };
     }
 
-    function safeTriggerDownload(blob, filename) {
+    function safeTriggerDownload(blob, filename, fallbackText = null) {
+      if (isInsideRestrictedIframe() && typeof fallbackText === "string") {
+        showExportModal(
+          "Save / Copy Export",
+          "Your browser or host (such as Google Sites) blocked the direct file download. Copy the content below and save it locally:",
+          fallbackText,
+          filename
+        );
+        return false;
+      }
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
