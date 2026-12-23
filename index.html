@@ -3116,44 +3116,44 @@ async function downloadFolderAsZip(projName) {
     }
 
 async function downloadAllProjectsAsZip() {
-      const projectNames = Object.keys(projects);
-      if (projectNames.length === 0) {
-        alert("No projects available to download.");
-        return;
+  const projectNames = Object.keys(projects);
+  if (projectNames.length === 0) {
+    alert("No projects available to download.");
+    return;
+  }
+
+  // Sync the currently active file if the text editor is active
+  if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
+    projects[activeProject][activeFile] = editor.getValue();
+  }
+
+  if (!window.JSZip) {
+    alert("ZIP library still loading. Try again in a moment.");
+    return;
+  }
+
+  const zip = new JSZip();
+
+  for (const projName of projectNames) {
+    const folder = zip.folder(projName);
+    for (const [fname, content] of Object.entries(projects[projName])) {
+      if (isImageFileName(fname) && typeof content === "string" && content.startsWith("data:image/")) {
+        const b64 = content.split(",")[1] || "";
+        folder.file(fname, b64, { base64: true });
+      } else {
+        folder.file(fname, content);
       }
+    }
+  }
 
-      // Sync the currently active file if the text editor is active
-      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
-        projects[activeProject][activeFile] = editor.getValue();
-      }
-
-      if (!window.JSZip) {
-        alert("ZIP library still loading. Try again in a moment.");
-        return;
-      }
-
-      const zip = new JSZip();
-
-      for (const projName of projectNames) {
-        const folder = zip.folder(projName);
-        for (const [fname, content] of Object.entries(projects[projName])) {
-          if (isImageFileName(fname) && typeof content === "string" && content.startsWith("data:image/")) {
-            const b64 = content.split(",")[1] || "";
-            folder.file(fname, b64, { base64: true });
-          } else {
-            folder.file(fname, content);
-          }
-        }
-      }
-
-const now = new Date();
- const yy = String(now.getFullYear()).slice(-2);
- const mm = String(now.getMonth() + 1).padStart(2, "0");
- const dd = String(now.getDate()).padStart(2, "0");
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
 
   const defaultName = `all_projects_${yy}${mm}${dd}.zip`;
-  let userFilename = prompt("Enter a filename for the ZIP download:", defaultName);
-  if (userFilename === null) return; // User clicked Cancel
+  let userFilename = await requestFilename("Enter a filename for the ZIP download:", defaultName);
+  if (userFilename === null) return; // User clicked Cancel or pressed Escape
 
   userFilename = userFilename.trim() || defaultName;
   if (!userFilename.toLowerCase().endsWith(".zip")) {
@@ -3161,14 +3161,8 @@ const now = new Date();
   }
 
   const blob = await zip.generateAsync({ type: "blob" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = userFilename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(a.href);
-    }
+  safeTriggerDownload(blob, userFilename);
+}
 
   function downloadSingleFile(projName, fileName) {
     if (!projects[projName] || projects[projName][fileName] === undefined) return;
@@ -3177,10 +3171,6 @@ const now = new Date();
     }
     const content = projects[projName][fileName];
     if (isImageFileName(fileName) && typeof content === "string" && content.startsWith("data:image/")) {
-      if (isInsideRestrictedIframe()) {
-        alert("Google Sites blocks direct image downloads. Right-click the image in the preview pane and choose 'Save image as...'.");
-        return;
-      }
       const a = document.createElement("a");
       a.href = content;
       a.download = fileName;
@@ -3189,7 +3179,7 @@ const now = new Date();
       document.body.removeChild(a);
     } else {
       const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
-      safeTriggerDownload(blob, fileName, content);
+      safeTriggerDownload(blob, fileName);
     }
   }
 
@@ -6065,94 +6055,137 @@ js.updateTraceTable(json.dumps(_trace_items))
       }
     }
 
-function saveSelfHTML() {
-  if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
-    projects[activeProject][activeFile] = editor.getValue();
+    function requestFilename(promptText, defaultName) {
+    return new Promise((resolve) => {
+      const modal = document.getElementById("input-modal");
+      const label = document.getElementById("input-modal-prompt");
+      const inputField = document.getElementById("input-modal-field");
+      const submitBtn = document.getElementById("input-modal-submit");
+
+      if (!modal || !label || !inputField || !submitBtn) {
+        resolve(defaultName);
+        return;
+      }
+
+      label.textContent = promptText;
+      inputField.value = defaultName;
+      modal.style.display = "flex";
+
+      setTimeout(() => {
+        inputField.focus();
+        inputField.select();
+      }, 50);
+
+      const cleanup = () => {
+        modal.style.display = "none";
+        submitBtn.removeEventListener("click", handleSubmit);
+        inputField.removeEventListener("keydown", handleKeyDown);
+      };
+
+      const handleSubmit = () => {
+        const val = inputField.value.trim() || defaultName;
+        cleanup();
+        resolve(val);
+      };
+
+      const handleKeyDown = (e) => {
+        if (e.key === "Enter") handleSubmit();
+        else if (e.key === "Escape") {
+          cleanup();
+          resolve(null);
+        }
+      };
+
+      submitBtn.addEventListener("click", handleSubmit);
+      inputField.addEventListener("keydown", handleKeyDown);
+    });
   }
 
-  // Build a copy of projects without image files
-  const projectsToSave = {};
-  const excludedImages = [];
+  async function saveSelfHTML() {
+    if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
+      projects[activeProject][activeFile] = editor.getValue();
+    }
 
-  for (const [projName, files] of Object.entries(projects)) {
-    projectsToSave[projName] = {};
-    for (const [fname, content] of Object.entries(files)) {
-      if (isImageFileName(fname)) {
-        excludedImages.push(`${projName}/${fname}`);
-      } else {
-        projectsToSave[projName][fname] = content;
+    // Build a copy of projects without image files
+    const projectsToSave = {};
+    const excludedImages = [];
+
+    for (const [projName, files] of Object.entries(projects)) {
+      projectsToSave[projName] = {};
+      for (const [fname, content] of Object.entries(files)) {
+        if (isImageFileName(fname)) {
+          excludedImages.push(`${projName}/${fname}`);
+        } else {
+          projectsToSave[projName][fname] = content;
+        }
       }
     }
-  }
 
-  if (excludedImages.length > 0) {
-    alert(
-      "Warning: The following image file(s) will NOT be included in the downloaded HTML state because they increase the file size too much.\n\nSave them elsewhere if needed:\n\n" +
-      excludedImages.join("\n")
-    );
-  }
+    if (excludedImages.length > 0) {
+      alert(
+        "Warning: The following image file(s) will NOT be included in the downloaded HTML state because they increase the file size too much.\n\nSave them elsewhere if needed:\n\n" +
+        excludedImages.join("\n")
+      );
+    }
 
+    const docClone = document.documentElement.cloneNode(true);
+    const bodyClone = docClone.querySelector("body");
+    if (bodyClone) {
+      bodyClone.classList.add("essentials-mode");
+    }
+    const modeBtnClone = docClone.querySelector("#mode-toggle-btn");
+    if (modeBtnClone) {
+      modeBtnClone.textContent = "🛠️ Full Tools";
+    }
 
-const docClone = document.documentElement.cloneNode(true);
-  const bodyClone = docClone.querySelector("body");
-  if (bodyClone) {
-    bodyClone.classList.add("essentials-mode");
-  }
-  const modeBtnClone = docClone.querySelector("#mode-toggle-btn");
-  if (modeBtnClone) {
-    modeBtnClone.textContent = "🛠️ Full Tools";
-  }
+    const cmWrapper = docClone.querySelector(".CodeMirror");
+    if (cmWrapper) cmWrapper.remove();
 
+    const sidebarTree = docClone.querySelector("#sidebar-tree");
+    if (sidebarTree) sidebarTree.innerHTML = "";
 
+    const textarea = docClone.querySelector("#code-editor");
+    if (textarea) {
+      textarea.value = "";
+      textarea.removeAttribute("style");
+    }
 
-      const cmWrapper = docClone.querySelector(".CodeMirror");
-      if (cmWrapper) cmWrapper.remove();
+    const editorPane = docClone.querySelector("#editor-pane");
+    if (editorPane) editorPane.removeAttribute("style");
 
-      const sidebarTree = docClone.querySelector("#sidebar-tree");
-      if (sidebarTree) sidebarTree.innerHTML = "";
+    const outputPane = docClone.querySelector("#output-pane");
+    if (outputPane) outputPane.removeAttribute("style");
 
-      const textarea = docClone.querySelector("#code-editor");
-      if (textarea) {
-        textarea.value = "";
-        textarea.removeAttribute("style");
-      }
+    const pygameContainer = docClone.querySelector("#pygame-container");
+    if (pygameContainer) pygameContainer.style.display = "none";
 
-      const editorPane = docClone.querySelector("#editor-pane");
-      if (editorPane) editorPane.removeAttribute("style");
+    const clearCanvasBtn = docClone.querySelector("#clear-canvas-btn");
+    if (clearCanvasBtn) clearCanvasBtn.style.display = "none";
 
-      const outputPane = docClone.querySelector("#output-pane");
-      if (outputPane) outputPane.removeAttribute("style");
+    const tkContainer = docClone.querySelector("#tk-container");
+    if (tkContainer) tkContainer.style.display = "none";
 
-      const pygameContainer = docClone.querySelector("#pygame-container");
-      if (pygameContainer) pygameContainer.style.display = "none";
+    const hideTkBtn = docClone.querySelector("#hide-tk-btn");
+    if (hideTkBtn) hideTkBtn.style.display = "none";
 
-      const clearCanvasBtn = docClone.querySelector("#clear-canvas-btn");
-      if (clearCanvasBtn) clearCanvasBtn.style.display = "none";
+    const tkRootMount = docClone.querySelector("#tk-root-mount");
+    if (tkRootMount) tkRootMount.innerHTML = "";
 
-      const tkContainer = docClone.querySelector("#tk-container");
-      if (tkContainer) tkContainer.style.display = "none";
+    const plotContainer = docClone.querySelector("#plot-container");
+    if (plotContainer) plotContainer.style.display = "none";
 
-      const hideTkBtn = docClone.querySelector("#hide-tk-btn");
-      if (hideTkBtn) hideTkBtn.style.display = "none";
+    const hidePlotBtn = docClone.querySelector("#hide-plot-btn");
+    if (hidePlotBtn) hidePlotBtn.style.display = "none";
 
-      const tkRootMount = docClone.querySelector("#tk-root-mount");
-      if (tkRootMount) tkRootMount.innerHTML = "";
-
-      const plotContainer = docClone.querySelector("#plot-container");
-      if (plotContainer) plotContainer.style.display = "none";
-
-      const hidePlotBtn = docClone.querySelector("#hide-plot-btn");
-      if (hidePlotBtn) hidePlotBtn.style.display = "none";
-
-      const plotOutputImg = docClone.querySelector("#plot-output-img");
-      if (plotOutputImg) plotOutputImg.removeAttribute("src");
+    const plotOutputImg = docClone.querySelector("#plot-output-img");
+    if (plotOutputImg) plotOutputImg.removeAttribute("src");
 
     const explorerImg = docClone.querySelector("#explorer-image-preview");
     if (explorerImg) explorerImg.removeAttribute("src");
-    
+
     const explorerInfo = docClone.querySelector("#explorer-image-info");
     if (explorerInfo) explorerInfo.textContent = "";
-    
+
     const imagePreviewPane = docClone.querySelector("#image-preview-pane");
     if (imagePreviewPane) imagePreviewPane.style.display = "none";
 
@@ -6165,70 +6198,70 @@ const docClone = document.documentElement.cloneNode(true);
     const toggleLessonBtn = docClone.querySelector("#toggle-lesson-edit-btn");
     if (toggleLessonBtn) toggleLessonBtn.style.display = "none";
 
-      const traceContainer = docClone.querySelector("#trace-container");
-      if (traceContainer) traceContainer.style.display = "none";
+    const traceContainer = docClone.querySelector("#trace-container");
+    if (traceContainer) traceContainer.style.display = "none";
 
-      const traceCount = docClone.querySelector("#trace-count");
-      if (traceCount) traceCount.textContent = "0 variables";
+    const traceCount = docClone.querySelector("#trace-count");
+    if (traceCount) traceCount.textContent = "0 variables";
 
-      const traceTbody = docClone.querySelector("#trace-tbody");
-      if (traceTbody) traceTbody.innerHTML = "";
+    const traceTbody = docClone.querySelector("#trace-tbody");
+    if (traceTbody) traceTbody.innerHTML = "";
 
-      const stopBtn = docClone.querySelector("#stop-btn");
-      if (stopBtn) stopBtn.style.display = "none";
+    const stopBtn = docClone.querySelector("#stop-btn");
+    if (stopBtn) stopBtn.style.display = "none";
 
-      const embeddedScript = docClone.querySelector("#embedded-projects");
-      if (embeddedScript) {
-        const safeJson = JSON.stringify(projectsToSave, null, 2).replace(/<\/script/gi, "<\\/script");
-        embeddedScript.textContent = "\n" + safeJson + "\n";
-      }
-
-      const outputDiv = docClone.querySelector("#output");
-      if (outputDiv) {
-        outputDiv.textContent = "Ready. Click Run to see output.";
-        outputDiv.removeAttribute("style");
-      }
-
-      const statusSpan = docClone.querySelector("#status");
-      if (statusSpan) {
-        statusSpan.textContent = "Loading Python Runtime...";
-        statusSpan.dataset.state = "loading";
-        statusSpan.style.color = document.body.classList.contains("light-mode") ? "#b45309" : "#f1fa8c";
-      }
-
-      const runBtn = docClone.querySelector("#run-btn");
-      if (runBtn) runBtn.disabled = true;
-
-      const contextMenu = docClone.querySelector("#context-menu");
-      if (contextMenu) contextMenu.style.cssText = "display: none;";
-
-      const editorHeader = docClone.querySelector("#editor-header");
-      if (editorHeader) editorHeader.textContent = "Editor";
-
-      const pygameCaption = docClone.querySelector("#pygame-caption");
-      if (pygameCaption) pygameCaption.textContent = "Pygame Window";
-
-      const now = new Date();
-      const yy = String(now.getFullYear()).slice(-2);
-      const mm = String(now.getMonth() + 1).padStart(2, '0');
-      const dd = String(now.getDate()).padStart(2, '0');
-      const dateString = `${yy}${mm}${dd}`;
-
-      const defaultName = `python_ide_${dateString}.html`; // or python_ide_${dateString}.html
-      let userFilename = prompt("Enter a filename for the saved IDE state:", defaultName);
-      if (userFilename === null) return; // User clicked Cancel
-
-      userFilename = userFilename.trim() || defaultName;
-      if (!userFilename.toLowerCase().endsWith(".html")) {
-        userFilename += ".html";
-      }
-      const filename = userFilename;
-
-      const updatedHTML = "<!DOCTYPE html>\n" + docClone.outerHTML;
-      const blob = new Blob([updatedHTML], { type: "text/html" });
-      safeTriggerDownload(blob, filename, updatedHTML);
-      hasUnsavedChanges = false;
+    const embeddedScript = docClone.querySelector("#embedded-projects");
+    if (embeddedScript) {
+      const safeJson = JSON.stringify(projectsToSave, null, 2).replace(/<\/script/gi, "<\\/script");
+      embeddedScript.textContent = "\n" + safeJson + "\n";
     }
+
+    const outputDiv = docClone.querySelector("#output");
+    if (outputDiv) {
+      outputDiv.textContent = "Ready. Click Run to see output.";
+      outputDiv.removeAttribute("style");
+    }
+
+    const statusSpan = docClone.querySelector("#status");
+    if (statusSpan) {
+      statusSpan.textContent = "Loading Python Runtime...";
+      statusSpan.dataset.state = "loading";
+      statusSpan.style.color = document.body.classList.contains("light-mode") ? "#b45309" : "#f1fa8c";
+    }
+
+    const runBtn = docClone.querySelector("#run-btn");
+    if (runBtn) runBtn.disabled = true;
+
+    const contextMenu = docClone.querySelector("#context-menu");
+    if (contextMenu) contextMenu.style.cssText = "display: none;";
+
+    const editorHeader = docClone.querySelector("#editor-header");
+    if (editorHeader) editorHeader.textContent = "Editor";
+
+    const pygameCaption = docClone.querySelector("#pygame-caption");
+    if (pygameCaption) pygameCaption.textContent = "Pygame Window";
+
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    const dd = String(now.getDate()).padStart(2, '0');
+    const dateString = `${yy}${mm}${dd}`;
+
+    const defaultName = `python_ide_${dateString}.html`;
+    let userFilename = await requestFilename("Enter a filename for the saved IDE state:", defaultName);
+    if (userFilename === null) return; // User clicked Cancel or pressed Escape
+
+    userFilename = userFilename.trim() || defaultName;
+    if (!userFilename.toLowerCase().endsWith(".html")) {
+      userFilename += ".html";
+    }
+    const filename = userFilename;
+
+    const updatedHTML = "<!DOCTYPE html>\n" + docClone.outerHTML;
+    const blob = new Blob([updatedHTML], { type: "text/html" });
+    safeTriggerDownload(blob, filename);
+    hasUnsavedChanges = false;
+  }
 
 
     function isInsideRestrictedIframe() {
@@ -6271,29 +6304,7 @@ const docClone = document.documentElement.cloneNode(true);
       };
     }
 
-    function safeTriggerDownload(blob, filename, fallbackText = null) {
-      // If running inside Google Sites / cross-origin iframe, show the copy modal instead of failing silently
-      if (isInsideRestrictedIframe()) {
-        if (fallbackText !== null) {
-          showExportModal(
-            `Export ${filename}`,
-            "Google Sites blocks direct file downloads from embedded apps. Copy this code, paste it into Notepad / TextEdit / VS Code, and save it as the filename below.",
-            fallbackText,
-            filename
-          );
-        } else {
-          // Binary files (like .zip) cannot be pasted as plain text
-          alert(
-            `Google Sites blocks downloading "${filename}" from an embedded iframe.\n\n` +
-            `To export your projects:\n` +
-            `• Right-click the project or open Pocket Python directly in its own browser tab (not inside Google Sites), OR\n` +
-            `• Use "Save IDE State (.html)" to copy the full IDE source.`
-          );
-        }
-        return false;
-      }
-
-      // Normal standalone download
+    function safeTriggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
