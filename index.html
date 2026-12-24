@@ -1,5 +1,607 @@
 <!DOCTYPE html>
-<html lang="en"><head>
+<html lang="en"><head><base href="https://1661880000-atari-embeds.googleusercontent.com/embeds/e9f004d2045d8d685e0d30ff495060e5/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
+      <script>
+        (function() {
+          if (window.__atariInitRender) {
+            window.__atariInitRender(false);
+            return;
+          }
+          var isLiquid = false;
+          var guardsInstalled = false;
+          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
+          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
+          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
+          var XLINK_NS = 'http://www.w3.org/1999/xlink';
+          var origPreventDefault = Event.prototype.preventDefault;
+          var origStopPropagation = Event.prototype.stopPropagation;
+          var origStopImmediatePropagation =
+              Event.prototype.stopImmediatePropagation;
+          var origAddEventListener = EventTarget.prototype.addEventListener;
+          var origRemoveEventListener =
+              EventTarget.prototype.removeEventListener;
+          var origWindowStop = window.stop ? window.stop.bind(window) : null;
+          var origElementRemove = Element.prototype.remove;
+          var origGetAttribute = Element.prototype.getAttribute;
+          var origGetAttributeNS = Element.prototype.getAttributeNS;
+          var origHasAttribute = Element.prototype.hasAttribute;
+          var origHasAttributeNS = Element.prototype.hasAttributeNS;
+          var origSetAttribute = Element.prototype.setAttribute;
+          var origSetAttributeNS = Element.prototype.setAttributeNS;
+          var origSetAttributeNode = Element.prototype.setAttributeNode;
+          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
+          var origRemoveAttribute = Element.prototype.removeAttribute;
+          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
+          var origComposedPath = Event.prototype.composedPath;
+          var origCreateElement = Document.prototype.createElement;
+          var origCreateElementNS = Document.prototype.createElementNS;
+          var validatingEvents =
+              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
+          var activeDeferredListeners = null;
+          var inProgrammaticClick = 0;
+
+          function isLinkElement(el) {
+            var tag = el && el.tagName && el.tagName.toLowerCase();
+            return tag === 'a' || tag === 'area';
+          }
+
+          function hasLinkHref(link) {
+            return origHasAttribute.call(link, 'href') ||
+                origHasAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns the href of an HTML or SVG link, which may only have the
+          // legacy xlink:href attribute.
+          function getLinkHref(link) {
+            return origGetAttribute.call(link, 'href') ||
+                origGetAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          function removeLinkHref(link) {
+            origRemoveAttribute.call(link, 'href');
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+          }
+
+          // Returns whether the link downloads a file that the app created,
+          // which doesn't send data to other sites.
+          function isLocalDownloadLink(link, href) {
+            return origHasAttribute.call(link, 'download') &&
+                LOCAL_DOWNLOAD_URL_RE.test(href);
+          }
+
+          function isRefreshValue(val) {
+            return String(val || '').trim().toLowerCase() === 'refresh';
+          }
+
+          function purgeMetaRefresh(root) {
+            if (!root || !root.querySelectorAll) return;
+            var metas = root.querySelectorAll('meta[http-equiv]');
+            for (var i = 0; i < metas.length; i++) {
+              if (isRefreshValue(
+                  origGetAttribute.call(metas[i], 'http-equiv'))) {
+                origElementRemove.call(metas[i]);
+              }
+            }
+            var frames = root.querySelectorAll('iframe, frame, object, embed');
+            for (var j = 0; j < frames.length; j++) {
+              origElementRemove.call(frames[j]);
+            }
+          }
+
+          function getParentOrHost(node) {
+            if (!node) return null;
+            if (node.parentElement) return node.parentElement;
+            var parent = node.parentNode;
+            return parent && parent.host ? parent.host : null;
+          }
+
+          function findLinkFromNode(startNode, requireHref) {
+            var el = startNode;
+            while (el && el !== document) {
+              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
+                return el;
+              }
+              el = getParentOrHost(el);
+            }
+            return null;
+          }
+
+          function findLinkFromEvent(e) {
+            if (origComposedPath) {
+              try {
+                var path = origComposedPath.call(e);
+                for (var i = 0; i < path.length; i++) {
+                  var node = path[i];
+                  if (isLinkElement(node) && hasLinkHref(node)) {
+                    return node;
+                  }
+                }
+              } catch (err) {}
+            }
+            return findLinkFromNode(e.target, true);
+          }
+
+          // Keeps the app from opening popups, navigating its frame, and
+          // adding meta refresh tags. document.open() keeps the window, its
+          // prototypes, and the document, so these are installed once per
+          // frame rather than on every render.
+          function installNavigationGuards() {
+            try {
+              Object.defineProperty(window, 'open', {
+                value: function() {
+                  return null;
+                },
+                writable: false,
+                configurable: false
+              });
+            } catch (err) {
+              window.open = function() {
+                return null;
+              };
+            }
+            if (window.navigation && window.navigation.addEventListener) {
+              origAddEventListener.call(
+                  window.navigation, 'navigate', function(e) {
+                    if (!e.cancelable || e.destination.sameDocument) return;
+                    if (e.downloadRequest !== null &&
+                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
+                      return;
+                    }
+                    origPreventDefault.call(e);
+                  }, true);
+            }
+            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentWindow');
+            if (iframeWinDesc && iframeWinDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentWindow', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
+                Object.getOwnPropertyDescriptor(
+                    HTMLIFrameElement.prototype, 'contentDocument');
+            if (iframeDocDesc && iframeDocDesc.get) {
+              Object.defineProperty(
+                  HTMLIFrameElement.prototype, 'contentDocument', {
+                    get: function() {
+                      return null;
+                    },
+                    configurable: false,
+                    enumerable: true
+                  });
+            }
+            Document.prototype.createElement = function(tagName, options) {
+              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
+                return origCreateElement.call(this, 'div', options);
+              }
+              return origCreateElement.apply(this, arguments);
+            };
+            if (origCreateElementNS) {
+              Document.prototype.createElementNS = function(ns, qName, opts) {
+                var local = String(qName || '').split(':').pop();
+                if (FORBIDDEN_TAG_RE.test(local)) {
+                  return origCreateElement.call(this, 'div');
+                }
+                return origCreateElementNS.apply(this, arguments);
+              };
+            }
+            var origClick = HTMLElement.prototype.click;
+            HTMLElement.prototype.click = function() {
+              var link = findLinkFromNode(this, true);
+              if (link) {
+                var clickHref = (getLinkHref(link) || '').trim();
+                if (!clickHref.startsWith('#') &&
+                    !isLocalDownloadLink(link, clickHref)) {
+                  return;
+                }
+              }
+              inProgrammaticClick++;
+              try {
+                return origClick.apply(this, arguments);
+              } finally {
+                inProgrammaticClick--;
+              }
+            };
+            function isMetaRefreshAttr(el, name, value) {
+              return el && el.tagName &&
+                  el.tagName.toLowerCase() === 'meta' &&
+                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
+                  isRefreshValue(value);
+            }
+            function validateIfActiveLink(el) {
+              if (!activeDeferredListeners || !isLinkElement(el) ||
+                  !hasLinkHref(el)) {
+                return;
+              }
+              var curHref = (getLinkHref(el) || '').trim();
+              if (!curHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    activeDeferredListeners.event, el, curHref,
+                    activeDeferredListeners.programmatic);
+              }
+            }
+            Element.prototype.setAttribute = function(name, value) {
+              if (isMetaRefreshAttr(this, name, value)) {
+                origElementRemove.call(this);
+                return;
+              }
+              var res = origSetAttribute.apply(this, arguments);
+              if (String(name || '').toLowerCase() === 'href') {
+                validateIfActiveLink(this);
+              }
+              return res;
+            };
+            if (origSetAttributeNS) {
+              Element.prototype.setAttributeNS = function(ns, name, value) {
+                var local = String(name || '');
+                if (local.includes(':')) local = local.split(':').pop();
+                if (isMetaRefreshAttr(this, local, value)) {
+                  origElementRemove.call(this);
+                  return;
+                }
+                var res = origSetAttributeNS.apply(this, arguments);
+                if (local.toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNode) {
+              Element.prototype.setAttributeNode = function(attr) {
+                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNode.apply(this, arguments);
+                if (attr && String(attr.name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            if (origSetAttributeNodeNS) {
+              Element.prototype.setAttributeNodeNS = function(attr) {
+                var name = attr && (attr.localName || attr.name);
+                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
+                  origElementRemove.call(this);
+                  return null;
+                }
+                var res = origSetAttributeNodeNS.apply(this, arguments);
+                if (String(name || '').toLowerCase() === 'href') {
+                  validateIfActiveLink(this);
+                }
+                return res;
+              };
+            }
+            function wrapHrefSetter(ctor) {
+              if (!ctor || !ctor.prototype) return;
+              var hrefDesc = Object.getOwnPropertyDescriptor(
+                  ctor.prototype, 'href');
+              if (hrefDesc && hrefDesc.set) {
+                Object.defineProperty(ctor.prototype, 'href', {
+                  get: hrefDesc.get,
+                  set: function(value) {
+                    hrefDesc.set.call(this, value);
+                    validateIfActiveLink(this);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            if (typeof HTMLAnchorElement !== 'undefined') {
+              wrapHrefSetter(HTMLAnchorElement);
+            }
+            if (typeof HTMLAreaElement !== 'undefined') {
+              wrapHrefSetter(HTMLAreaElement);
+            }
+            if (typeof HTMLMetaElement !== 'undefined') {
+              var desc = Object.getOwnPropertyDescriptor(
+                  HTMLMetaElement.prototype, 'httpEquiv');
+              if (desc && desc.set) {
+                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
+                  get: desc.get,
+                  set: function(value) {
+                    if (isRefreshValue(value)) {
+                      origElementRemove.call(this);
+                      return;
+                    }
+                    desc.set.call(this, value);
+                  },
+                  configurable: true,
+                  enumerable: true
+                });
+              }
+            }
+            Event.prototype.stopPropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopPropagation.apply(this, arguments);
+            };
+            Event.prototype.stopImmediatePropagation = function() {
+              if (validatingEvents && validatingEvents.has(this)) {
+                return;
+              }
+              return origStopImmediatePropagation.apply(this, arguments);
+            };
+            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
+                Event.prototype, 'cancelBubble');
+            if (cancelBubbleDesc && cancelBubbleDesc.set) {
+              Object.defineProperty(Event.prototype, 'cancelBubble', {
+                get: cancelBubbleDesc.get,
+                set: function(val) {
+                  if (val && validatingEvents && validatingEvents.has(this)) {
+                    return;
+                  }
+                  cancelBubbleDesc.set.call(this, val);
+                },
+                configurable: true,
+                enumerable: true
+              });
+            }
+            function wrapAddEventListener(origFn) {
+              return function(type, listener, options) {
+                var res = origFn.apply(this, arguments);
+                if (activeDeferredListeners &&
+                    type === activeDeferredListeners.type) {
+                  origRemoveEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                  origAddEventListener.call(
+                      window, activeDeferredListeners.type,
+                      activeDeferredListeners.fn, false);
+                }
+                return res;
+              };
+            }
+            var origWinAdd = window.addEventListener || origAddEventListener;
+            EventTarget.prototype.addEventListener =
+                wrapAddEventListener(origAddEventListener);
+            if (typeof Window !== 'undefined' && Window.prototype) {
+              try {
+                Window.prototype.addEventListener =
+                    wrapAddEventListener(origWinAdd);
+              } catch (err) {}
+            }
+            try {
+              window.addEventListener = wrapAddEventListener(origWinAdd);
+            } catch (err) {}
+            function observeMutations(target) {
+              if (!target || typeof MutationObserver === 'undefined') return;
+              new MutationObserver(function(mutations) {
+                if (activeDeferredListeners) {
+                  for (var i = 0; i < mutations.length; i++) {
+                    var m = mutations[i];
+                    if (m.type === 'attributes' &&
+                        isLinkElement(m.target) &&
+                        hasLinkHref(m.target)) {
+                      var mHref = (getLinkHref(m.target) || '').trim();
+                      if (!mHref.startsWith('#')) {
+                        handleLiquidExternalLink(
+                            activeDeferredListeners.event, m.target, mHref,
+                            activeDeferredListeners.programmatic);
+                      }
+                    }
+                  }
+                }
+                purgeMetaRefresh(target);
+              }).observe(target, {
+                childList: true,
+                subtree: true,
+                attributes: true,
+                attributeFilter: ['http-equiv', 'href']
+              });
+            }
+            observeMutations(document);
+            if (Element.prototype.attachShadow) {
+              var origAttachShadow = Element.prototype.attachShadow;
+              Element.prototype.attachShadow = function() {
+                var sr = origAttachShadow.apply(this, arguments);
+                observeMutations(sr);
+                return sr;
+              };
+            }
+          }
+
+          // Returns the URL of an absolute or protocol-relative href, or null.
+          function parseAbsoluteUrl(href) {
+            var candidate =
+                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
+            try {
+              return new URL(candidate);
+            } catch (err) {
+              return null;
+            }
+          }
+
+          // Opens the link in a new tab through the Google redirector, which
+          // warns users before they leave for another site.
+          function routeThroughRedirector(link, url) {
+            var redirectUrl = url.href;
+            if (url.origin !== 'https://www.google.com' ||
+                url.pathname !== '/url' ||
+                !url.searchParams.has('q')) {
+              redirectUrl = 'https://www.google.com/url?q=' +
+                  encodeURIComponent(url.href);
+            }
+            origSetAttribute.call(link, 'href', redirectUrl);
+            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
+            origSetAttribute.call(link, 'target', '_blank');
+            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
+          }
+
+          // Lets Liquid App links open web pages only through the redirector,
+          // and blocks links with other protocols, such as javascript:.
+          // Context menu events rewrite or remove the link attribute so that
+          // "Open link in new tab" also goes through the redirector or is
+          // disabled.
+          function handleLiquidExternalLink(e, link, href, programmatic) {
+            if (isLocalDownloadLink(link, href)) return;
+            if (programmatic || inProgrammaticClick > 0) {
+              removeLinkHref(link);
+              origPreventDefault.call(e);
+              origStopPropagation.call(e);
+              return;
+            }
+            var url = parseAbsoluteUrl(href);
+            var protocol = url ? url.protocol : '';
+            if (protocol === 'http:' || protocol === 'https:') {
+              routeThroughRedirector(link, url);
+            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
+              if (e.type === 'contextmenu') {
+                removeLinkHref(link);
+              } else {
+                origPreventDefault.call(e);
+                origStopPropagation.call(e);
+              }
+            }
+          }
+
+          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
+            if (validatingEvents) {
+              validatingEvents.add(e);
+            }
+            var state = {
+              type: e.type,
+              fn: onBubble,
+              event: e,
+              programmatic: programmatic
+            };
+            activeDeferredListeners = state;
+            function checkTarget(ev) {
+              var targetLink = anchor || findLinkFromEvent(ev);
+              if (!targetLink || !hasLinkHref(targetLink)) return;
+              var latestHref = (getLinkHref(targetLink) || '').trim();
+              if (!latestHref.startsWith('#')) {
+                handleLiquidExternalLink(
+                    ev, targetLink, latestHref, programmatic);
+              }
+            }
+            Promise.resolve().then(function() {
+              checkTarget(e);
+              if (activeDeferredListeners === state) {
+                activeDeferredListeners = null;
+              }
+            });
+            function onBubble(ev) {
+              origRemoveEventListener.call(window, ev.type, onBubble, false);
+              checkTarget(ev);
+            }
+            origAddEventListener.call(window, e.type, onBubble, false);
+          }
+
+          function handleLinkClick(e) {
+            var programmatic = inProgrammaticClick > 0;
+            // Find the nearest ancestor link (handles nested icons, spans,
+            // svgs, and shadow DOM).
+            var anchor = findLinkFromEvent(e);
+            if (!anchor) {
+              if (isLiquid) {
+                validateLiquidLinkAfterBubble(e, null, programmatic);
+              }
+              return;
+            }
+
+            if (isLiquid) {
+              validateLiquidLinkAfterBubble(e, anchor, programmatic);
+            }
+            var href = (getLinkHref(anchor) || '').trim();
+            if (!href.startsWith('#')) {
+              if (isLiquid) {
+                handleLiquidExternalLink(e, anchor, href, programmatic);
+              }
+              return;
+            }
+            if (e.type === 'contextmenu') return;
+
+            // Prevent default <base target="_blank"> navigation to a new blank tab.
+            origPreventDefault.call(e);
+            if (!isLiquid) {
+              origStopPropagation.call(e);
+            }
+
+            // Handle empty anchor or top anchor.
+            if (href === '#' || href === '#top') {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+              return;
+            }
+
+            // Resolve target element by id, falling back to legacy name attribute.
+            var targetId = href.slice(1);
+            try {
+              targetId = decodeURIComponent(targetId);
+            } catch (err) {}
+
+            var targetEl = document.getElementById(targetId);
+            if (!targetEl) {
+              try {
+                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
+                targetEl = document.querySelector('[name="' + escaped + '"]');
+              } catch (err) {}
+            }
+
+            // Smoothly scroll to the target within the embed and update URL hash history.
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              if (window.history && window.history.pushState) {
+                window.history.pushState(null, '', href);
+              }
+            }
+          }
+
+          function initRender(nextIsLiquid) {
+            isLiquid = isLiquid || !!nextIsLiquid;
+            if (isLiquid) {
+              if (!guardsInstalled) {
+                guardsInstalled = true;
+                installNavigationGuards();
+              } else {
+                try {
+                  window.addEventListener =
+                      EventTarget.prototype.addEventListener;
+                } catch (err) {}
+              }
+              // document.open() removes the window's listeners, so this is
+              // added on every render.
+              origAddEventListener.call(window, 'beforeunload', function(e) {
+                origPreventDefault.call(e);
+                if (origWindowStop) {
+                  origWindowStop();
+                }
+              }, true);
+              purgeMetaRefresh(document);
+            }
+            // Listen during capturing phase to preempt <base target="_blank">.
+            origAddEventListener.call(
+                document, 'click', handleLinkClick, true);
+            if (isLiquid) {
+              origAddEventListener.call(
+                  document, 'auxclick', handleLinkClick, true);
+              origAddEventListener.call(
+                  document, 'contextmenu', handleLinkClick, true);
+            }
+          }
+
+          try {
+            Object.defineProperty(window, '__atariInitRender', {
+              value: initRender,
+              writable: false,
+              configurable: false
+            });
+          } catch (err) {
+            window.__atariInitRender = initRender;
+          }
+          initRender(false);
+        })();
+      </script>
+    
+
 <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pocket Python</title>
@@ -10,6 +612,8 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/hint/show-hint.min.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/codemirror.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/python/python.min.js"></script>
+<!-- CodeMirror Markdown Mode -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/mode/markdown/markdown.min.js"></script>
   <!-- CodeMirror Comment Addon -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.13/addon/comment/comment.min.js"></script>
   <!-- CodeMirror Hint Addons -->
@@ -444,6 +1048,25 @@
     .CodeMirror-linenumber {
       cursor: pointer;
     }
+
+
+    /* Ensure plain text (.md) in Dark Mode is readable */
+.CodeMirror {
+    color: #f8f8f2;
+    background: #282a36;
+}
+
+/* Ensure plain text (.md) in Light Mode is dark gray/black */
+body.light-mode .CodeMirror {
+    color: #212529;
+    background: #ffffff;
+}
+
+
+.cm-s-dracula .cm-header { color: #ff79c6 !important; font-weight: bold; }
+.cm-s-dracula .cm-strong { color: #ffb86c !important; font-weight: bold; }
+.cm-s-dracula .cm-em     { color: #f1fa8c !important; font-style: italic; }
+.cm-s-dracula .cm-comment { color: #50fa7b !important; } /* inline `code` and fenced blocks */
 
     .breakpoints {
       width: 14px;
@@ -1084,6 +1707,173 @@
       color: #212529 !important;
     }
 
+    /* Activity History Modal (Hidden Teacher Tool) */
+#history-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  align-items: center;
+  justify-content: center;
+  z-index: 10002;
+}
+.history-modal-box {
+  background: #282a36;
+  border: 1px solid #6272a4;
+  border-radius: 8px;
+  width: min(880px, 94vw);
+  height: min(620px, 86vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: #f8f8f2;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+.history-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: #343746;
+  border-bottom: 1px solid #44475a;
+}
+.history-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 8px 16px;
+  background: #21222c;
+  border-bottom: 1px solid #44475a;
+}
+.history-tab-btn {
+  background: transparent;
+  color: #f8f8f2;
+  border: 1px solid #6272a4;
+  padding: 5px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+.history-tab-btn.active {
+  background: #6272a4;
+  color: #50fa7b;
+  font-weight: bold;
+}
+.history-tab-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 14px 16px;
+  display: none;
+}
+.history-tab-content.active {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.paste-entry {
+  background: #191a21;
+  border: 1px solid #44475a;
+  border-radius: 6px;
+  padding: 10px;
+}
+.paste-entry.flagged {
+  border-color: #ff5555;
+}
+.paste-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+  margin-bottom: 6px;
+  color: #8be9fd;
+}
+.paste-badge {
+  background: #44475a;
+  color: #f1fa8c;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 0.75rem;
+  font-weight: bold;
+}
+.paste-badge.large {
+  background: #ff5555;
+  color: #ffffff;
+}
+.paste-entry pre, #snapshot-code-view {
+  background: #111218;
+  color: #f8f8f2;
+  padding: 8px 10px;
+  border-radius: 4px;
+  overflow-x: auto;
+  font-family: monospace;
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+.snapshot-split {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+}
+#snapshot-list {
+  width: 260px;
+  overflow-y: auto;
+  border-right: 1px solid #44475a;
+  padding-right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.snapshot-item {
+  padding: 7px 10px;
+  border-radius: 4px;
+  background: #191a21;
+  cursor: pointer;
+  font-size: 0.8rem;
+  border: 1px solid transparent;
+}
+.snapshot-item:hover {
+  background: #44475a;
+}
+.snapshot-item.active {
+  border-color: #50fa7b;
+  background: #343746;
+}
+  #snapshot-code-view {
+    flex: 1;
+    overflow: auto;
+    height: 100%;
+  }
+  body.light-mode .history-modal-box {
+    background: #ffffff;
+    color: #212529;
+    border-color: #ced4da;
+  }
+  body.light-mode .history-modal-header,
+  body.light-mode .history-tabs {
+    background: #e9ecef;
+    border-color: #ced4da;
+  }
+  body.light-mode .history-tab-btn {
+    color: #212529;
+    border-color: #adb5bd;
+  }
+  body.light-mode .history-tab-btn.active {
+    background: #cfe2ff;
+    color: #084298;
+  }
+  body.light-mode .paste-entry,
+  body.light-mode .snapshot-item {
+    background: #f8f9fa;
+    border-color: #dee2e6;
+  }
+  body.light-mode .paste-entry pre,
+  body.light-mode #snapshot-code-view {
+    background: #f1f3f5;
+    color: #212529;
+  }
+
   </style>
 </head>
 <body class="essentials-mode" onclick="hideContextMenu()">
@@ -1137,7 +1927,7 @@
         <span id="editor-header">Editor</span>
         <div class="font-controls">
           <button class="font-btn full-tool-only" id="clear-bp-btn" onclick="clearAllBreakpoints()" title="Clear All Breakpoints" style="display: none; margin-right: 4px; color: rgb(255, 85, 85);">● Clear BPs</button>
-          <button class="font-btn full-tool-only" onclick="triggerFindReplace()" title="Find &amp; Replace (Ctrl+H / Ctrl+F)" style="margin-right: 6px;">🔁 Replace</button>
+          <button class="font-btn full-tool-only" id="replace-btn" onclick="triggerFindReplace()" title="Find & Replace (Ctrl+H / Ctrl+F)" style="margin-right: 6px;">🔁 Replace</button>
           <button class="font-btn full-tool-only" id="toggle-lesson-edit-btn" onclick="toggleLessonEditMode()" style="display: none; margin-right: 6px;">✏️ Edit Source</button>
           <span>Font Size</span>
           <button class="font-btn" onclick="changeFontSize('editor', 1)">+</button>
@@ -1251,76 +2041,49 @@
     <div style="background: #282a36; border: 1px solid #f1fa8c; padding: 20px; border-radius: 8px; width: min(380px, 90vw); display: flex; flex-direction: column; gap: 12px; text-align: center;">
       <h3 style="color: #f1fa8c; margin: 0; font-size: 1.05rem;">⏰ Unsaved Work Reminder</h3>
       <p style="font-size: 0.9rem; color: #f8f8f2; line-height: 1.45;">
-        You have had unsaved changes for <strong>8 minutes</strong>. Save your IDE state so you don't lose your progress!
+        You have had unsaved changes for <strong id="save-reminder-mins-text">8 minutes</strong>. Save your IDE state so you don't lose your progress!
       </p>
       <div style="display: flex; gap: 8px; justify-content: center; margin-top: 4px;">
-        <button onclick="dismissSaveReminder()" class="theme-btn">Remind Me in 8 Min</button>
+        <button id="save-reminder-dismiss-btn" onclick="dismissSaveReminder()" class="theme-btn">Remind Me in 8 Min</button>
         <button onclick="saveFromReminder()" class="secondary">💾 Save Now</button>
       </div>
     </div>
   </div>
 
 
+
+  <!-- Activity History Modal (Hidden Teacher Tool) -->
+  <div id="history-modal">
+    <div class="history-modal-box">
+      <div class="history-modal-header">
+        <strong>Activity History</strong>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button class="font-btn" onclick="closeHistoryModal()">✕</button>
+        </div>
+      </div>
+      <div class="history-tabs">
+        <button id="tab-btn-pastes" class="history-tab-btn active" onclick="switchHistoryTab('pastes')">
+          Pastes & Large Inserts (<span id="paste-count">0</span>)
+        </button>
+        <button id="tab-btn-snapshots" class="history-tab-btn" onclick="switchHistoryTab('snapshots')">
+          2-Min Snapshots (<span id="snapshot-count">0</span>)
+        </button>
+      </div>
+      <div id="history-tab-pastes" class="history-tab-content active"></div>
+      <div id="history-tab-snapshots" class="history-tab-content">
+        <div class="snapshot-split">
+          <div id="snapshot-list"></div>
+          <pre id="snapshot-code-view"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  
+
 <!-- embedded projects here -->
 <script id="embedded-projects" type="application/json">
-
-  {
-  "Readme": {
-    "README.md": "# Welcome to Pocket Python\n\nData in this IDE must be saved locally.\n- You can click the **Save IDE State (.html)** button in the top right corner. You can then open that saved `.html` file from your Downloads folder to resume your work.\n- Alternately, in Full Mode you can **download your projects** as a `.zip` file.\n\n\n## Classroom & Teacher Features\n\n- **Zero-Install & Self-Contained:** Runs completely client-side in any browser with no setup required.\n- **Custom Templates:** Teachers can pre-populate the IDE with custom projects, data files, and starter code, then save and distribute that ready-to-use `.html` file directly to students.\n- **Project Management:** Supports multi-file projects, `.zip` bundle imports/exports, and saving the entire workspace state as a standalone `.html` file.\n- **Two Workspace Modes:** Toggle between a clean **Essentials Mode** for beginners and **Full Tools** (visual breakpoints, step-by-step debugging, live variable watcher, and find-and-replace), plus light/dark themes.\n\n## Supported Libraries & Tools\n\n- **Core Python:** Full standard library support, including local virtual File I/O (`.txt`, `.csv`, `.json`) and `sqlite3` databases.\n- **Graphics & GUIs:** Browser-rendered `pygame`, `turtle`, and `tkinter`.\n- **Data Science & Web:** `matplotlib`, `numpy`, `pandas`, `Pillow` (`PIL`), and `requests` for live API calls.\n\n## License & Disclaimer\n\nCopyright (c) 2026 S. Neeman. Created with Gemini.\n\nThis project is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)** — see [https://creativecommons.org/licenses/by-nc-sa/4.0/](https://creativecommons.org/licenses/by-nc-sa/4.0/) for details.\n\n- **You are free to:** Use, copy, modify, and distribute this software for classroom, educational, and personal non-commercial purposes.\n- **Attribution:** You must give appropriate credit to **S. Neeman** and link to the original repository.\n- **Non-Commercial:** You may **not** sell this software, host it behind a paywall, or use it for commercial/for-profit purposes.\n\n### Warranty Disclaimer\n\nThis software is provided **\"as is\"**, without warranty of any kind, express or implied. In no event shall the author be liable for any claim, damages, or loss of student work arising from the use of this software. Users are responsible for saving their own workspace `.html` files.",
-    "main.py": "print(\"Hello world!\")\n"
-  },
-  "DemoFileIO": {
-    "lesson.md": "# File Input & Output (File I/O)\n\nFile I/O lets your Python programs read data from external files and save new information so it persists between runs. You use `open(filename, mode)` with `\"r\"` to read, `\"w\"` to overwrite, or `\"a\"` to append to the end of a file.\n\nTry reading `file.txt` directly from this lesson:\n\n```python\nwith open(\"file.txt\", \"r\") as f:\n    print(\"Contents of file.txt:\")\n    print(f.read())\n```",
-    "main.py": "# Read from file\nf = open(\"file.txt\", \"r\")\nall_data = f.read()\nprint(\"Current file contents:\\n\", all_data)\nf.close()\n\n# Write to file with input\ntemp = input(\"Enter something to add: \")\nf = open(\"file.txt\", \"a\")\nf.write(\"\\n\"+temp)\nf.close()\nprint(\"\\nSuccessfully wrote to file.txt!\")",
-    "file.txt": "potato"
-  },
-  "DemoPygame": {
-    "lesson.md": "# Intro to Pygame\n\nPygame is a library for building 2D games and interactive animations in Python. Every Pygame program revolves around a **game loop** that repeatedly handles events (like key presses), updates object positions, clears the screen, draws shapes, and calls `pygame.display.flip()` to show the new frame.\n\nRun this quick example to open a canvas and draw a circle:\n\n```python\nimport pygame\n\npygame.init()\nscreen = pygame.display.set_mode((400, 250))\nscreen.fill((30, 30, 46))\npygame.draw.circle(screen, (80, 250, 123), (200, 125), 50)\npygame.display.flip()\n```",
-    "main.py": "import pygame\nimport random\n\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\n\nfont = pygame.font.SysFont(\"Arial\", 20)\ninstructions = font.render(\"Press the space bar to change the color\", True, (0, 0, 0))\n\nx = 250\ny = 175\nvx = 3\nvy = 2\nradius = 20\ncolor = (220, 50, 70)\n\nrunning = True\nwhile running:\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n        if event.type == pygame.KEYDOWN:\n            if event.key == pygame.K_SPACE:\n                r = random.randint(0, 255)\n                g = random.randint(0, 255)\n                b = random.randint(0, 255)\n                color = (r, g, b)\n\n    # Move the ball\n    x = x + vx\n    y = y + vy\n\n    # Bounce off the walls\n    if x - radius <= 0 or x + radius >= 500:\n        vx = -vx\n    if y - radius <= 0 or y + radius >= 350:\n        vy = -vy\n\n    # Draw everything\n    screen.fill((255, 255, 255))\n    screen.blit(instructions, (20, 20))\n    pygame.draw.circle(screen, color, (x, y), radius)\n    pygame.display.flip()\n    pygame.time.delay(10)\n\npygame.quit()"
-  },
-  "DemoPlatformer": {
-    "lesson.md": "# OOP Platformer\n\nAs games grow larger, splitting code into separate files and **classes** makes everything easier to organize and reuse. In this project, `player.py` handles movement, gravity, and jumping, `platform.py` defines solid ledges, and `main.py` connects them inside the game loop.\n\nTry testing a simple `pygame.Rect` collision check:\n\n```python\nimport pygame\n\nplayer = pygame.Rect(100, 200, 30, 30)\nplatform = pygame.Rect(90, 220, 100, 15)\nprint(\"Is player touching platform?\", player.colliderect(platform))\n```",
-    "main.py": "'''\nAdditions:\nenemy class, enemy\n'''\n\nimport pygame\nfrom player import Player\nfrom platform import Platform \n\n\n# --- Main Game Setup ---\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\npygame.display.set_caption(\"OOP Platformer\")\n\nplayer1 = Player(50, 200)\n\nplatforms = [\n    Platform(0, 320, 500, 30),      # Ground floor\n    Platform(120, 240, 100, 15),    # Low ledge\n    Platform(280, 170, 100, 15),    # Middle ledge\n    Platform(100, 110, 100, 15)     # High ledge\n]\n\n\n# --- Game Loop (Input -> Update -> Draw) ---\nrunning = True\nwhile running:\n    # 1. Handle events\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n\n    keys = pygame.key.get_pressed()\n\n    # 2. Update objects\n    player1.move(keys, platforms)\n    \n    \n\n    # 3. Draw everything\n    screen.fill((240, 245, 255))\n    for plat in platforms:\n        plat.draw(screen)\n    player1.draw(screen)\n    \n\n    pygame.display.flip()\n    pygame.time.delay(16)\n\npygame.quit()",
-    "platform.py": "import pygame\n\nclass Platform:\n    def __init__(self, x, y, width, height):\n        self.x = x\n        self.y = y\n        self.width = width\n        self.height = height\n        self.rect = pygame.Rect(self.x, self.y, self.width, self.height)\n        self.color = (80, 160, 80)\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n\n\n",
-    "player.py": "import pygame\n\n\nclass Player:\n    def __init__(self, x, y):\n        self.rect = pygame.Rect(x, y, 30, 30)\n        # we can access using self.rect\n        # for example: self.rect.x or self.rect.width\n        self.color = (50, 120, 220)\n        self.speed_x = 4\n        self.vy = 0\n        self.gravity = 0.5\n        self.jump_power = -10\n        self.on_ground = False\n\n    def move(self, keys, platforms):\n        # 1. Left and Right movement\n        if keys[pygame.K_LEFT]:\n            self.rect.x = self.rect.x - self.speed_x\n        if keys[pygame.K_RIGHT]:\n            self.rect.x = self.rect.x + self.speed_x\n\n        # Jump when Space is pressed and standing on a platform\n        if keys[pygame.K_SPACE] and self.on_ground:\n            self.vy = self.jump_power\n            self.on_ground = False\n\n        # Keep player inside left/right screen edges\n        if self.rect.x < 0:\n            self.rect.x = 0\n        if self.rect.x > 470:\n            self.rect.x = 470\n\n        # 2. Apply gravity and move vertically\n        self.vy = self.vy + self.gravity\n        self.rect.y = self.rect.y + int(self.vy)\n\n        # 3. Check platform collisions (landing on top)\n        self.on_ground = False\n        for plat in platforms:\n            if self.rect.colliderect(plat.rect) and self.vy >= 0:\n                if self.rect.bottom - self.vy <= plat.rect.top + 10:\n                    self.rect.bottom = plat.rect.top\n                    self.vy = 0\n                    self.on_ground = True\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n    \n\n    \n    \n    # DONE check if player collides with circular enemy\n    def check_hit_enemy(self, enemy):\n        top = False\n        other = False\n        if (self.rect.right > enemy.x-enemy.size) and (self.rect.left < enemy.x+enemy.size):\n            if (self.rect.bottom > enemy.y-enemy.size) and (self.rect.bottom < enemy.y):\n                top = True\n            # if bottom of player is below middle of enemy\n            elif (self.rect.bottom > enemy.y) and (self.rect.bottom < enemy.y+enemy.size):\n                other = True\n        return top, other"
-  },
-  "DemoTurtle": {
-    "lesson.md": "# Turtle Graphics\n\nPython's `turtle` module lets you draw shapes and patterns by steering an on-screen turtle with commands like `forward()`, `right()`, `penup()`, and `circle()`. It is a great visual way to practice loops and geometry.\n\nTry drawing a quick triangle:\n\n```python\nimport turtle\n\nt = turtle.Turtle()\nt.shape(\"turtle\")\nt.color(\"green\")\nt.pensize(3)\n\nfor i in range(3):\n    t.forward(100)\n    t.left(120)\n```",
-    "main.py": "import turtle\n\nscreen = turtle.Screen()\nscreen.bgcolor(\"white\")\n\nt = turtle.Turtle()\nt.shape(\"turtle\")\nt.color(\"blue\")\nt.pensize(3)\nt.speed(5)\n\nfor i in range(4):\n    t.forward(100)\n    t.right(90)\n\nt.penup()\nt.goto(-60, -40)\nt.pendown()\nt.color(\"red\")\nt.circle(50)\n\nturtle.done()\n"
-  },
-  "DemoTkinter": {
-    "lesson.md": "# Tkinter GUI Basics\n\nTkinter lets you build graphical user interfaces (GUIs) with windows, labels, text boxes, and buttons. In `main.py`, two `Frame` widgets are stacked in the same grid cell so buttons can switch between screens using `tkraise()`.\n\nRun this minimal window with a clickable button:\n\n```python\nimport tkinter as tk\n\nroot = tk.Tk()\nroot.title(\"Quick GUI\")\nroot.wm_geometry(\"300x150\")\n\nlbl = tk.Label(root, text=\"Hello, Tkinter!\", font=(\"Arial\", 14))\nlbl.pack(pady=15)\n\ndef on_click():\n    lbl.config(text=\"Button clicked!\")\n\nbtn = tk.Button(root, text=\"Click Me\", command=on_click)\nbtn.pack()\n\nroot.mainloop()\n```",
-    "main.py": "import tkinter as tk\n\nroot = tk.Tk()\nroot.title(\"Multi-Screen App\")\nroot.wm_geometry(\"500x400\")\n\n# Stack both frames in row 0, column 0\nframe1 = tk.Frame(root, bg=\"#d8f3dc\")\nframe1.grid(row=0, column=0, sticky=\"nsew\")\n\nframe2 = tk.Frame(root, bg=\"#caf0f8\")\nframe2.grid(row=0, column=0, sticky=\"nsew\")\n\n# Functions to switch screens using tkraise()\ndef go_to_screen_2():\n    frame2.tkraise()\n\ndef go_to_screen_1():\n    frame1.tkraise()\n\n# Screen 1 widgets\nlbl1 = tk.Label(frame1, text=\"Welcome to Screen 1\", font=(\"Arial\", 18, \"bold\"), bg=\"#d8f3dc\")\nlbl1.pack(pady=30)\n\nbtn1 = tk.Button(frame1, text=\"Go to Screen 2\", command=go_to_screen_2)\nbtn1.pack(pady=10)\n\n# Screen 2 widgets\nlbl2 = tk.Label(frame2, text=\"You are on Screen 2!\", font=(\"Arial\", 18, \"bold\"), bg=\"#caf0f8\")\nlbl2.pack(pady=30)\n\nbtn2 = tk.Button(frame2, text=\"Back to Screen 1\", command=go_to_screen_1)\nbtn2.pack(pady=10)\n\n# Bring Screen 1 to the top initially\nframe1.tkraise()\n\nroot.mainloop()\n"
-  },
-  "DemoMatplotlib": {
-    "lesson.md": "# Plotting with Matplotlib & NumPy\n\n`matplotlib` turns lists and `numpy` arrays of numbers into charts and graphs. You can customize titles, axis labels, colors, and markers before calling `plt.show()` to display the figure.\n\nTry plotting a quick bar chart:\n\n```python\nimport matplotlib.pyplot as plt\n\nitems = [\"Apples\", \"Bananas\", \"Cherries\"]\ncounts = [12, 19, 8]\n\nplt.bar(items, counts, color=\"orange\")\nplt.title(\"Fruit Survey\")\nplt.ylabel(\"Count\")\nplt.show()\n```",
-    "main.py": "import matplotlib.pyplot as plt\nimport numpy as np\n\ndays = [\"Mon\", \"Tue\", \"Wed\", \"Thu\", \"Fri\"]\nscores = np.array([78, 85, 82, 91, 95])\n\nplt.plot(days, scores, marker=\"o\", color=\"blue\")\nplt.title(\"Weekly Quiz Scores\")\nplt.xlabel(\"Day of Week\")\nplt.ylabel(\"Score (%)\")\nplt.grid(True)\nplt.show()\n"
-  },
-  "DemoPandas": {
-    "lesson.md": "# Data Analysis with Pandas\n\n`pandas` organizes tabular data (like spreadsheets and `.csv` files) into a **DataFrame**. Once loaded with `pd.read_csv()`, you can quickly filter rows, inspect columns, and compute averages with just a line or two of code.\n\nRun this snippet to inspect `grades.csv`:\n\n```python\nimport pandas as pd\n\ndf = pd.read_csv(\"grades.csv\")\nprint(df.sort_values(\"Score\", ascending=False))\n```",
-    "main.py": "import pandas as pd\n\ndf = pd.read_csv(\"grades.csv\")\nprint(\"All Student Data:\")\nprint(df)\n\nprint(\"\\nAverage Score:\")\nprint(df[\"Score\"].mean())\n",
-    "grades.csv": "Name,Grade,Score\nAlex,10,88\nJordan,11,94\nSam,9,81\nTaylor,12,96\n"
-  },
-  "DemoPillow": {
-    "lesson.md": "# Image Creation with Pillow (PIL)\n\nThe Pillow (`PIL`) library lets Python create, edit, and save images directly from code. Using `Image.new()` and `ImageDraw.Draw()`, you can draw shapes, add text, and export the result as a `.png` file.\n\nTry creating a simple banner image:\n\n```python\nfrom PIL import Image, ImageDraw\n\nimg = Image.new(\"RGB\", (240, 100), \"navy\")\ndraw = ImageDraw.Draw(img)\ndraw.rectangle([10, 10, 230, 90], outline=\"cyan\", width=3)\nimg.show()\n```",
-    "main.py": "from PIL import Image, ImageDraw\n\n# Create a 300x200 light blue image\nimg = Image.new(\"RGB\", (300, 200), \"lightblue\")\ndraw = ImageDraw.Draw(img)\n\n# Draw a yellow sun and green grass\ndraw.ellipse([210, 20, 270, 80], fill=\"yellow\", outline=\"orange\")\ndraw.rectangle([0, 150, 300, 200], fill=\"green\")\n\nimg.save(\"scene.png\")\nimg.show()\nprint(\"Saved scene.png to the Explorer!\")\n"
-  },
-  "DemoDatabase": {
-    "lesson.md": "# Databases with SQLite\n\n`sqlite3` gives Python a built-in relational database using **SQL** (Structured Query Language). You can create tables, insert rows, and query specific records with `SELECT` and `WHERE`—either in a file or right in memory with `\":memory:\"`. \n\nRun this quick SQLite example:\n\n```python\nimport sqlite3\n\nconn = sqlite3.connect(\":memory:\")\ncur = conn.cursor()\ncur.execute(\"CREATE TABLE items (name TEXT, qty INTEGER)\")\ncur.execute(\"INSERT INTO items VALUES ('Pencils', 24)\")\nprint(cur.execute(\"SELECT * FROM items\").fetchall())\nconn.close()\n```",
-    "main.py": "import sqlite3\n\n# Create an in-memory SQLite database\nconn = sqlite3.connect(\":memory:\")\ncursor = conn.cursor()\n\ncursor.execute(\"CREATE TABLE scores (name TEXT, unit TEXT, score INTEGER)\")\ncursor.executemany(\"INSERT INTO scores VALUES (?, ?, ?)\", [\n    (\"Alex\", \"Algorithms\", 92),\n    (\"Jordan\", \"Data\", 88),\n    (\"Sam\", \"Algorithms\", 95),\n    (\"Taylor\", \"Internet\", 91)\n])\nconn.commit()\n\nprint(\"High Scores (90+):\")\nfor row in cursor.execute(\"SELECT name, unit, score FROM scores WHERE score >= 90 ORDER BY score DESC\"):\n    print(row[0], \"-\", row[1], \":\", row[2])\n\nconn.close()\n"
-  },
-  "DemoAPI": {
-    "lesson.md": "# Working with Web APIs\n\nAn **API** (Application Programming Interface) lets your program request live data over the internet. Using the `requests` library, `requests.get(url)` fetches a response—often in **JSON** format—which converts straight into Python dictionaries and lists.\n\nTry parsing a small JSON-like dictionary in Python:\n\n```python\nfake_response = {\"city\": \"Bolivar\", \"temp_f\": 62, \"sunny\": True}\nprint(f\"Weather in {fake_response['city']}: {fake_response['temp_f']}F\")\n```",
-    "main.py": "import requests\n\n# Fetch live earthquake data from USGS (no API key needed)\nurl = \"https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson\"\nprint(\"Fetching live USGS earthquake data...\")\nresponse = requests.get(url)\ndata = response.json()\n\nquakes = data[\"features\"]\nprint(\"Total M2.5+ earthquakes in the past 24 hours:\", len(quakes))\nprint(\"\\nMost recent 5 events:\")\n\nfor q in quakes[:5]:\n    props = q[\"properties\"]\n    mag = props[\"mag\"]\n    place = props[\"place\"]\n    print(\"Magnitude\", mag, \"at\", place)\n"
-  },
-  "DemoNeuralNetwork": {
-    "lesson.md": "# Neural Network: Learning XOR\n\nA **neural network** learns patterns by adjusting the numbers (**weights** and **biases**) connecting its neurons until its predictions match the target answers. In this example, the network learns the **XOR** gate—which outputs `1` when its two inputs are different, and `0` when they are the same.\n\n## How It Works\n- **Forward pass:** Inputs are multiplied by weights (`@`), added to biases, and squashed between `0` and `1` using the `sigmoid()` function.\n- **Error:** The network checks how far its prediction `p` is from the correct answer `y` (`d = p - y`).\n- **Backpropagation:** Using that error, it works backward from output to input to nudge `w1`, `b1`, `w2`, and `b2` in a direction that lowers future error.\n\nTry running the activation function by itself first to see how `sigmoid()` squashes numbers into `(0, 1)`:\n\n```python\nimport numpy as np\n\ndef sigmoid(xparam):\n    return 1 / (1 + np.exp(-xparam))\n\ntest_values = np.array([-5, -1, 0, 1, 5])\nprint(\"Inputs: \", test_values)\nprint(\"Outputs:\", sigmoid(test_values).round(3))\n```",
-    "main.py": "\"\"\"\nA minimal 2-layer neural network that learns the XOR logic gate from 4 examples.\n\nVariable   Description                                          Shape\n---------  ---------------------------------------------------  --------------\nx, y       Training inputs and expected XOR outputs             (4, 2), (4, 1)\nrng        Deterministic NumPy random number generator          Generator\nw1, b1     Layer 1 weights and biases (input -> hidden)         (2, 2), (2,)\nw2, b2     Layer 2 weights and biases (hidden -> output)        (2, 1), (1,)\nxparam     Raw value passed into sigmoid() before activation    Any\nh, p       Hidden-layer activations and final predictions       (4, 2), (4, 1)\nd, g       Output error term and hidden-layer backprop signal   (4, 1), (4, 2)\n\nQuestions to explore:\n  1. How can we add new data to test the trained network?\n  2. How can we generalize the sizes of matrices w1 and w2?\n\"\"\"\n\nimport numpy as np\n\n# Training data: x = input pairs (\"switches\"), y = target XOR output (\"light state\")\nx = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])\ny = np.array([[0], [1], [1], [0]])\n\n# Initialize random weights and zero biases\nrng = np.random.default_rng(48)\nw1 = rng.normal(size=(2, 2))\nb1 = np.zeros(2)\nw2 = rng.normal(size=(2, 1))\nb2 = np.zeros(1)\n\n# Sigmoid activation: squashes any number into the range (0, 1)\ndef sigmoid(xparam):\n    return 1 / (1 + np.exp(-xparam))\n\n# Train for 1,000 epochs (@ = matrix multiplication, .T = transpose)\nfor _ in range(1000):\n    # Forward pass\n    h = sigmoid(x @ w1 + b1)\n    p = sigmoid(h @ w2 + b2)\n\n    # Error calculation\n    d = p - y\n\n    # Backpropagation: adjust weights and biases to reduce the error\n    g = (d @ w2.T) * h * (1 - h)\n    w2 -= h.T @ d\n    b2 -= d.sum(0)\n    w1 -= x.T @ g\n    b1 -= g.sum(0)\n\nprint(p.round(2).ravel())"
-  }
-}
-
-
-
 
 
 
@@ -1329,6 +2092,15 @@
 
 
 </script>
+
+
+
+
+<script id="ide-workspace-meta" type="text/plain">
+
+
+
+  </script>
 
   <script>
     let pyodide;
@@ -1345,7 +2117,8 @@
 
     let saveReminderEnabled = true;
     let saveReminderTimer = null;
-    const SAVE_REMINDER_MS = 8 * 60 * 1000; // 8 minutes (use 5000 temporarily to test!)
+    let saveReminderMinutes = 8;
+    let SAVE_REMINDER_MS = saveReminderMinutes * 60 * 1000; 
 
     // Pygame browser bridge state
     window.__pygameState = {
@@ -1376,6 +2149,37 @@ function clearSaveReminderTimer() {
         }
       }, SAVE_REMINDER_MS);
     }
+
+
+    function updateSaveReminderUI() {
+  const minsText = document.getElementById("save-reminder-mins-text");
+  const dismissBtn = document.getElementById("save-reminder-dismiss-btn");
+  if (minsText) minsText.textContent = `${saveReminderMinutes} minutes`;
+  if (dismissBtn) dismissBtn.textContent = `Remind Me in ${saveReminderMinutes} Min`;
+}
+
+function promptSaveReminderTime() {
+  const input = prompt(
+    "Set save reminder interval (2 to 10 minutes):",
+    String(saveReminderMinutes)
+  );
+  if (input === null) return;
+
+  const mins = Number(input.trim());
+  if (!Number.isInteger(mins) || mins < 2 || mins > 10) {
+    alert("Please enter a whole number between 2 and 10.");
+    return;
+  }
+
+  saveReminderMinutes = mins;
+  SAVE_REMINDER_MS = mins * 60 * 1000;
+  updateSaveReminderUI();
+
+  if (saveReminderEnabled && hasUnsavedChanges) {
+    startSaveReminderTimer();
+  }
+  alert(`Save reminder timer set to ${saveReminderMinutes} minutes.`);
+}
 
     function toggleSaveReminder() {
       saveReminderEnabled = !saveReminderEnabled;
@@ -1981,6 +2785,7 @@ function clearSaveReminderTimer() {
     }
 
     function triggerFindReplace() {
+      if (!isTextEditorActive()) return;
       editor.focus();
       editor.execCommand("replace");
     }
@@ -2526,10 +3331,10 @@ function clearSaveReminderTimer() {
         "Cmd-/": "toggleComment",
         "Ctrl-Space": "autocomplete",
         "Ctrl-H": function(cm) {
-          if (!isEssentialsMode()) cm.execCommand("replace");
+          if (!isEssentialsMode() && isTextEditorActive()) cm.execCommand("replace");
         },
         "Cmd-Option-F": function(cm) {
-          if (!isEssentialsMode()) cm.execCommand("replace");
+          if (!isEssentialsMode() && isTextEditorActive()) cm.execCommand("replace");
         }
       },
       
@@ -2893,15 +3698,16 @@ function changeFontSize(target, delta) {
  }
 
 editor.on("inputRead", function(cm, change) {
-   if (change.text[0] && change.text[0].match(/[a-zA-Z0-9_]/)) {
-     const cur = cm.getCursor();
-     const token = cm.getTokenAt(cur);
-     const word = token.string.trim();
-     if (word.length >= 3 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(word)) {
-       cm.showHint({ completeSingle: false });
-     }
-   }
- });
+  if (!activeFile.toLowerCase().endsWith(".py")) return;
+  if (change.text[0] && change.text[0].match(/[a-zA-Z0-9_]/)) {
+    const cur = cm.getCursor();
+    const token = cm.getTokenAt(cur);
+    const word = token.string.trim();
+    if (word.length >= 3 && /^[a-zA-Z_][a-zA-Z0-9_]*$/.test(word)) {
+      cm.showHint({ completeSingle: false });
+    }
+  }
+});
 
     function initResizers() {
       const resizer1 = document.getElementById("resizer-1");
@@ -3672,9 +4478,17 @@ editor.on("change", (cm, change) => {
    }
  });
 
-    function updateHeader() {
+  function updateHeader() {
       document.getElementById("editor-header").textContent = `Editor — ${activeProject} / ${activeFile}`;
-    }
+      const lower = activeFile.toLowerCase();
+      if (lower.endsWith(".py")) {
+          editor.setOption("mode", "python");
+      } else if (isLessonFileName(activeFile)) {
+          editor.setOption("mode", "markdown");
+      } else {
+          editor.setOption("mode", "text/plain");
+      }
+  }
 
     function isImageFileName(name) {
       return /\.(png|jpg|jpeg|gif|bmp|webp)$/i.test(name || "");
@@ -3843,6 +4657,11 @@ editor.on("change", (cm, change) => {
         lessonBtn.style.display = isLessonFileName(activeFile) ? "inline-block" : "none";
         lessonBtn.textContent = lessonEditMode ? "👁️ View Lesson" : "✏️ Edit Source";
       }
+
+      const replaceBtn = document.getElementById("replace-btn");
+      if (replaceBtn) {
+        replaceBtn.style.display = isTextEditorActive() ? "inline-block" : "none";
+      }
       
       if (isImageFileName(activeFile) && content.startsWith("data:image/")) {
         if (lessonPane) lessonPane.style.display = "none";
@@ -3865,6 +4684,13 @@ editor.on("change", (cm, change) => {
         if (lessonPane) lessonPane.style.display = "none";
         if (previewPane) previewPane.style.display = "none";
         if (cmWrapper) cmWrapper.style.display = "";
+        if (activeFile.toLowerCase().endsWith(".py")) {
+          editor.setOption("mode", "python");
+        } else if (isLessonFileName(activeFile)) {
+          editor.setOption("mode", "markdown");
+        } else {
+          editor.setOption("mode", "text/plain");
+        }
         const normalized = activeFile.toLowerCase().endsWith(".py") ? normalizePythonIndentation(content) : content;
         if (projects[activeProject] && projects[activeProject][activeFile] !== undefined) {
           projects[activeProject][activeFile] = normalized;
@@ -6365,6 +7191,11 @@ js.updateTraceTable(json.dumps(_trace_items))
       embeddedScript.textContent = "\n" + safeJson + "\n";
     }
 
+    const historyScript = docClone.querySelector("#ide-workspace-meta");
+    if (historyScript) {
+      historyScript.textContent = encodeHistoryBase64(activityHistory);
+    }
+
     const outputDiv = docClone.querySelector("#output");
     if (outputDiv) {
       outputDiv.textContent = "Ready. Click Run to see output.";
@@ -6475,9 +7306,257 @@ js.updateTraceTable(json.dumps(_trace_items))
       e.returnValue = "";
     });
 
+
+    // --- Silent Activity History (Paste Detection + 2-Minute Snapshots) ---
+    const HISTORY_SNAPSHOT_MS = 2 * 60 * 1000; // 2 minutes
+    const MAX_SNAPSHOTS = 60;                  // Cap at 60 snapshots to keep file small
+    let activityHistory = { pastes: [], snapshots: [] };
+    let lastSnapshotCode = {};
+
+    function encodeHistoryBase64(obj) {
+      try {
+        const json = JSON.stringify(obj);
+        return btoa(unescape(encodeURIComponent(json)));
+      } catch (e) {
+        return "";
+      }
+    }
+
+    function decodeHistoryBase64(b64) {
+      if (!b64 || !b64.trim()) return { pastes: [], snapshots: [] };
+      try {
+        const json = decodeURIComponent(escape(atob(b64.trim())));
+        const parsed = JSON.parse(json);
+        return {
+          pastes: Array.isArray(parsed.pastes) ? parsed.pastes : [],
+          snapshots: Array.isArray(parsed.snapshots) ? parsed.snapshots : []
+        };
+      } catch (e) {
+        return { pastes: [], snapshots: [] };
+      }
+    }
+
+    // Load saved history on startup
+    (function loadEmbeddedHistory() {
+      const el = document.getElementById("ide-workspace-meta");
+      if (el) {
+        activityHistory = decodeHistoryBase64(el.textContent);
+      }
+    })();
+
+    // 1. Detect pastes & large single-action inserts
+    editor.on("change", function(cm, change) {
+      if (!isTextEditorActive() || !activeFile.toLowerCase().endsWith(".py")) return;
+      if (change.origin === "setValue" || change.origin === "undo" || change.origin === "redo") return;
+
+      const insertedText = (change.text || []).join("\n");
+      const charCount = insertedText.length;
+      const lineCount = (change.text || []).length;
+
+      const isPaste = change.origin === "paste" || change.origin === "drag";
+      const isLargeInsert = charCount >= 40 || lineCount >= 3;
+
+      if (isPaste || isLargeInsert) {
+        activityHistory.pastes.push({
+          time: new Date().toISOString(),
+          project: activeProject,
+          file: activeFile,
+          origin: change.origin || "insert",
+          chars: charCount,
+          lines: lineCount,
+          text: insertedText
+        });
+      }
+    });
+
+    // 2. Take a snapshot every 2 minutes if the current .py file changed
+    setInterval(function() {
+      if (!isTextEditorActive() || !activeFile.toLowerCase().endsWith(".py")) return;
+      const key = activeProject + "/" + activeFile;
+      const currentCode = editor.getValue();
+
+      if (lastSnapshotCode[key] === currentCode) return; // Skip if nothing changed
+      lastSnapshotCode[key] = currentCode;
+
+      activityHistory.snapshots.push({
+        time: new Date().toISOString(),
+        project: activeProject,
+        file: activeFile,
+        lines: currentCode.split("\n").length,
+        chars: currentCode.length,
+        code: currentCode
+      });
+
+      if (activityHistory.snapshots.length > MAX_SNAPSHOTS) {
+        activityHistory.snapshots.shift();
+      }
+    }, HISTORY_SNAPSHOT_MS);
+
+    // 3. Hidden modal UI controls
+    function formatHistoryTime(iso) {
+      const d = new Date(iso);
+      return isNaN(d.getTime()) ? iso : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+
+    function openHistoryModal() {
+      renderHistoryModal();
+      const modal = document.getElementById("history-modal");
+      if (modal) modal.style.display = "flex";
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById("history-modal");
+      if (modal) modal.style.display = "none";
+    }
+
+    function switchHistoryTab(tab) {
+      document.getElementById("tab-btn-pastes").classList.toggle("active", tab === "pastes");
+      document.getElementById("tab-btn-snapshots").classList.toggle("active", tab === "snapshots");
+      document.getElementById("history-tab-pastes").classList.toggle("active", tab === "pastes");
+      document.getElementById("history-tab-snapshots").classList.toggle("active", tab === "snapshots");
+    }
+
+    function clearActivityHistory() {
+      if (!confirm("Clear all recorded paste and snapshot history?")) return;
+      activityHistory = { pastes: [], snapshots: [] };
+      lastSnapshotCode = {};
+      renderHistoryModal();
+      setUnsavedChanges(true);
+    }
+
+    function renderHistoryModal() {
+      document.getElementById("paste-count").textContent = activityHistory.pastes.length;
+      document.getElementById("snapshot-count").textContent = activityHistory.snapshots.length;
+
+      // Render Pastes Tab
+      const pastesDiv = document.getElementById("history-tab-pastes");
+      pastesDiv.innerHTML = "";
+      if (activityHistory.pastes.length === 0) {
+        pastesDiv.innerHTML = '<div style="opacity:0.75; padding:12px;">No paste or large-insert events recorded.</div>';
+      } else {
+        activityHistory.pastes.slice().reverse().forEach((p) => {
+          const isLarge = p.lines >= 3 || p.chars >= 60;
+          const card = document.createElement("div");
+          card.className = "paste-entry" + (isLarge ? " flagged" : "");
+          card.innerHTML =
+            '<div class="paste-meta">' +
+              '<span><strong>' + escapeHtml(p.project + " / " + p.file) + '</strong> — ' + formatHistoryTime(p.time) + ' (' + escapeHtml(p.origin) + ')</span>' +
+              '<span class="paste-badge' + (isLarge ? ' large' : '') + '">' + p.lines + ' line' + (p.lines === 1 ? '' : 's') + ' • ' + p.chars + ' chars</span>' +
+            '</div>' +
+            '<pre>' + escapeHtml(p.text) + '</pre>';
+          pastesDiv.appendChild(card);
+        });
+      }
+
+      // Render Snapshots Tab
+      const listDiv = document.getElementById("snapshot-list");
+      const codeView = document.getElementById("snapshot-code-view");
+      listDiv.innerHTML = "";
+      if (activityHistory.snapshots.length === 0) {
+        listDiv.innerHTML = '<div style="opacity:0.75; padding:8px;">No 2-minute snapshots recorded yet.</div>';
+        codeView.textContent = "Snapshots are captured every 2 minutes when a .py file is edited.";
+      } else {
+        activityHistory.snapshots.forEach((s, idx) => {
+          const prev = idx > 0 && activityHistory.snapshots[idx - 1].file === s.file
+            ? activityHistory.snapshots[idx - 1]
+            : null;
+          const delta = prev ? s.lines - prev.lines : 0;
+          const deltaStr = prev ? (delta >= 0 ? " (+" + delta + " lines)" : " (" + delta + " lines)") : "";
+
+          const item = document.createElement("div");
+          item.className = "snapshot-item";
+          item.innerHTML =
+            '<div><strong>' + formatHistoryTime(s.time) + '</strong></div>' +
+            '<div style="opacity:0.8;">' + escapeHtml(s.file) + ' — ' + s.lines + ' lines' + deltaStr + '</div>';
+          item.onclick = () => {
+            listDiv.querySelectorAll(".snapshot-item").forEach((el) => el.classList.remove("active"));
+            item.classList.add("active");
+            codeView.textContent = s.code;
+          };
+          listDiv.appendChild(item);
+        });
+        // Auto-select the most recent snapshot
+        listDiv.lastChild.click();
+      }
+    }
+
+    // 4. Hidden shortcut: Ctrl+Shift+Alt+H (or Cmd+Shift+Option+H on Mac)
+    // Shortcut to adjust timer:Ctrl+Shift+Alt+T
+    document.addEventListener("keydown", function(e) {
+      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === "h") {
+        e.preventDefault();
+        const modal = document.getElementById("history-modal");
+        if (modal && modal.style.display === "flex") closeHistoryModal();
+        else openHistoryModal();
+      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === "t") {
+        e.preventDefault();
+        promptSaveReminderTime();
+      } else if (e.key === "Escape") {
+        const modal = document.getElementById("history-modal");
+        if (modal && modal.style.display === "flex") closeHistoryModal();
+      }
+    });
+
     initPyodide();
   </script>
 
 
     
-</body></html>
+
+      <script>
+        (function() {
+          // The root element's background fills the whole page. As in CSS,
+          // the body's background is used when the root element has none.
+          function getPageBackgroundColor() {
+            var docStyle = window.getComputedStyle(document.documentElement);
+            var color = docStyle.backgroundColor;
+            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
+                docStyle.backgroundImage === 'none' && document.body) {
+              color = window.getComputedStyle(document.body).backgroundColor;
+            }
+            return color || '';
+          }
+
+          var lastReportedColor = '';
+          function reportBackgroundColor() {
+            try {
+              var color = getPageBackgroundColor();
+              if (color === lastReportedColor) return;
+              lastReportedColor = color;
+              window.parent.postMessage({
+                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
+                backgroundColor: color
+              }, '*');
+            } catch (e) {}
+          }
+
+          // The page background usually changes through an attribute on html
+          // or body (for example a theme class), a style sheet in head, or the
+          // system color scheme.
+          if (typeof MutationObserver !== 'undefined') {
+            var observer = new MutationObserver(reportBackgroundColor);
+            observer.observe(document.documentElement, {attributes: true});
+            if (document.body) {
+              observer.observe(document.body, {attributes: true});
+            }
+            if (document.head) {
+              observer.observe(document.head, {
+                attributes: true,
+                childList: true,
+                subtree: true,
+                characterData: true
+              });
+            }
+          }
+          var colorSchemeQuery =
+              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
+          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
+            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
+          }
+          window.addEventListener('load', reportBackgroundColor);
+          window.addEventListener('transitionend', reportBackgroundColor);
+          window.addEventListener('animationend', reportBackgroundColor);
+          reportBackgroundColor();
+        })();
+      </script>
+    </body></html>
