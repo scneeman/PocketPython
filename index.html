@@ -1262,10 +1262,9 @@
 
 
 <!-- embedded projects here -->
-
-
 <script id="embedded-projects" type="application/json">
-{
+
+  {
   "Readme": {
     "README.md": "# Welcome to Pocket Python\n\nData in this IDE must be saved locally.\n- You can click the **Save IDE State (.html)** button in the top right corner. You can then open that saved `.html` file from your Downloads folder to resume your work.\n- Alternately, in Full Mode you can **download your projects** as a `.zip` file.\n\n\n## Classroom & Teacher Features\n\n- **Zero-Install & Self-Contained:** Runs completely client-side in any browser with no setup required.\n- **Custom Templates:** Teachers can pre-populate the IDE with custom projects, data files, and starter code, then save and distribute that ready-to-use `.html` file directly to students.\n- **Project Management:** Supports multi-file projects, `.zip` bundle imports/exports, and saving the entire workspace state as a standalone `.html` file.\n- **Two Workspace Modes:** Toggle between a clean **Essentials Mode** for beginners and **Full Tools** (visual breakpoints, step-by-step debugging, live variable watcher, and find-and-replace), plus light/dark themes.\n\n## Supported Libraries & Tools\n\n- **Core Python:** Full standard library support, including local virtual File I/O (`.txt`, `.csv`, `.json`) and `sqlite3` databases.\n- **Graphics & GUIs:** Browser-rendered `pygame`, `turtle`, and `tkinter`.\n- **Data Science & Web:** `matplotlib`, `numpy`, `pandas`, `Pillow` (`PIL`), and `requests` for live API calls.\n\n## License & Disclaimer\n\nCopyright (c) 2026 S. Neeman. Created with Gemini.\n\nThis project is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)** — see [https://creativecommons.org/licenses/by-nc-sa/4.0/](https://creativecommons.org/licenses/by-nc-sa/4.0/) for details.\n\n- **You are free to:** Use, copy, modify, and distribute this software for classroom, educational, and personal non-commercial purposes.\n- **Attribution:** You must give appropriate credit to **S. Neeman** and link to the original repository.\n- **Non-Commercial:** You may **not** sell this software, host it behind a paywall, or use it for commercial/for-profit purposes.\n\n### Warranty Disclaimer\n\nThis software is provided **\"as is\"**, without warranty of any kind, express or implied. In no event shall the author be liable for any claim, damages, or loss of student work arising from the use of this software. Users are responsible for saving their own workspace `.html` files.",
     "main.py": "print(\"Hello world!\")\n"
@@ -1319,9 +1318,17 @@
     "main.py": "\"\"\"\nA minimal 2-layer neural network that learns the XOR logic gate from 4 examples.\n\nVariable   Description                                          Shape\n---------  ---------------------------------------------------  --------------\nx, y       Training inputs and expected XOR outputs             (4, 2), (4, 1)\nrng        Deterministic NumPy random number generator          Generator\nw1, b1     Layer 1 weights and biases (input -> hidden)         (2, 2), (2,)\nw2, b2     Layer 2 weights and biases (hidden -> output)        (2, 1), (1,)\nxparam     Raw value passed into sigmoid() before activation    Any\nh, p       Hidden-layer activations and final predictions       (4, 2), (4, 1)\nd, g       Output error term and hidden-layer backprop signal   (4, 1), (4, 2)\n\nQuestions to explore:\n  1. How can we add new data to test the trained network?\n  2. How can we generalize the sizes of matrices w1 and w2?\n\"\"\"\n\nimport numpy as np\n\n# Training data: x = input pairs (\"switches\"), y = target XOR output (\"light state\")\nx = np.array([[0, 0], [0, 1], [1, 0], [1, 1]])\ny = np.array([[0], [1], [1], [0]])\n\n# Initialize random weights and zero biases\nrng = np.random.default_rng(48)\nw1 = rng.normal(size=(2, 2))\nb1 = np.zeros(2)\nw2 = rng.normal(size=(2, 1))\nb2 = np.zeros(1)\n\n# Sigmoid activation: squashes any number into the range (0, 1)\ndef sigmoid(xparam):\n    return 1 / (1 + np.exp(-xparam))\n\n# Train for 1,000 epochs (@ = matrix multiplication, .T = transpose)\nfor _ in range(1000):\n    # Forward pass\n    h = sigmoid(x @ w1 + b1)\n    p = sigmoid(h @ w2 + b2)\n\n    # Error calculation\n    d = p - y\n\n    # Backpropagation: adjust weights and biases to reduce the error\n    g = (d @ w2.T) * h * (1 - h)\n    w2 -= h.T @ d\n    b2 -= d.sum(0)\n    w1 -= x.T @ g\n    b1 -= g.sum(0)\n\nprint(p.round(2).ravel())"
   }
 }
+
+
+
+
+
+
+
+
+
+
 </script>
-
-
 
   <script>
     let pyodide;
@@ -3699,79 +3706,127 @@ editor.on("change", (cm, change) => {
     }
 
     function renderLessonContent(rawText) {
-      const container = document.getElementById("lesson-preview-pane");
-      container.innerHTML = "";
-      container.style.fontSize = editorFontSize + "px";
+    const container = document.getElementById("lesson-preview-pane");
+    container.innerHTML = "";
+    container.style.fontSize = editorFontSize + "px";
 
-      // Split text on ```python ... ``` fenced code blocks
-      const regex = /```python\s*\n([\s\S]*?)```/gi;
-      let lastIndex = 0;
-      let match;
-      let snippetIndex = 0;
+    // Split text on ```python ... ``` fenced code blocks
+    const regex = /```python\s*\n([\s\S]*?)```/gi;
+    let lastIndex = 0;
+    let match;
+    let snippetIndex = 0;
 
-      const appendTextBlock = (text) => {
-        const trimmed = text.trim();
-        if (!trimmed) return;
-        const lines = trimmed.split("\n");
-        let html = "";
-        for (const line of lines) {
-          let safe = escapeHtml(line)
-            .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
-            .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
-          if (safe.startsWith("### ")) html += `<h3>${safe.slice(4)}</h3>`;
-          else if (safe.startsWith("## ")) html += `<h2>${safe.slice(3)}</h2>`;
-          else if (safe.startsWith("# ")) html += `<h1>${safe.slice(2)}</h1>`;
-          else if (safe.trim() === "") html += "<br>";
-          else html += `<p>${safe}</p>`;
-        }
-        const div = document.createElement("div");
-        div.innerHTML = html;
-        container.appendChild(div);
-      };
-
-      while ((match = regex.exec(rawText)) !== null) {
-        appendTextBlock(rawText.slice(lastIndex, match.index));
-
-        snippetIndex++;
-        const codeSnippet = normalizePythonIndentation(match[1].replace(/\n$/, ""));
-        const card = document.createElement("div");
-        card.className = "lesson-code-card";
-
-        const header = document.createElement("div");
-        header.className = "lesson-code-header";
-        header.innerHTML = `<span>Python Example #${snippetIndex}</span>`;
-
-        const runBtn = document.createElement("button");
-        runBtn.className = "lesson-run-btn";
-        runBtn.textContent = "▶ Run";
-        runBtn.disabled = !isPyodideReady || isCodeRunning;
-        runBtn.onclick = () => runCode(codeSnippet);
-
-        header.appendChild(runBtn);
-
-	const codeWrap = document.createElement("div");
-        codeWrap.className = "lesson-cm-wrap";
-        card.appendChild(header);
-        card.appendChild(codeWrap);
-        container.appendChild(card);
-
-        const isLight = document.body.classList.contains("light-mode");
-        const cmSnippet = CodeMirror(codeWrap, {
-          value: codeSnippet,
-          mode: "python",
-          theme: isLight ? "default" : "dracula",
-          readOnly: true,
-          lineNumbers: false,
-          viewportMargin: Infinity
-        });
-        cmSnippet.getWrapperElement().style.fontSize = editorFontSize + "px";
-        cmSnippet.refresh();
-
-        lastIndex = regex.lastIndex;
-      }
-
-      appendTextBlock(rawText.slice(lastIndex));
+    const appendTextBlock = (text) => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    const lines = trimmed.split("\n");
+    let html = "";
+    for (const line of lines) {
+    let safe = escapeHtml(line)
+    .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
+    .replace(/`([^`]+)`/g, '<code class="inline-code">$1</code>');
+    if (safe.startsWith("### ")) html += `<h3>${safe.slice(4)}</h3>`;
+    else if (safe.startsWith("## ")) html += `<h2>${safe.slice(3)}</h2>`;
+    else if (safe.startsWith("# ")) html += `<h1>${safe.slice(2)}</h1>`;
+    else if (safe.trim() === "") html += "<br>";
+    else html += `<p>${safe}</p>`;
     }
+    const div = document.createElement("div");
+    div.innerHTML = html;
+    container.appendChild(div);
+    };
+
+    // Helper: replaces the Nth ```python ... ``` block inside the active .md file
+    const updateSnippetInMarkdown = (targetIndex, newCode) => {
+    if (!projects[activeProject] || projects[activeProject][activeFile] === undefined) return;
+    let currentIdx = 0;
+    const blockRegex = /(```python\s*\n)([\s\S]*?)(```)/gi;
+    projects[activeProject][activeFile] = projects[activeProject][activeFile].replace(
+    blockRegex,
+    (fullMatch, openFence, _oldCode, closeFence) => {
+    currentIdx++;
+    if (currentIdx === targetIndex) {
+    const cleanCode = newCode.endsWith("\n") ? newCode : newCode + "\n";
+    return openFence + cleanCode + closeFence;
+    }
+    return fullMatch;
+    }
+    );
+    setUnsavedChanges(true);
+    };
+
+    while ((match = regex.exec(rawText)) !== null) {
+    appendTextBlock(rawText.slice(lastIndex, match.index));
+
+    snippetIndex++;
+    const thisSnippetIndex = snippetIndex; // Lock index for closures
+    const codeSnippet = normalizePythonIndentation(match[1].replace(/\n$/, ""));
+    const card = document.createElement("div");
+    card.className = "lesson-code-card";
+
+    const header = document.createElement("div");
+    header.className = "lesson-code-header";
+    header.innerHTML = `<span>Python Example #${thisSnippetIndex}</span>`;
+
+    const runBtn = document.createElement("button");
+    runBtn.className = "lesson-run-btn";
+    runBtn.textContent = "▶ Run";
+    runBtn.disabled = !isPyodideReady || isCodeRunning;
+
+    header.appendChild(runBtn);
+
+    const codeWrap = document.createElement("div");
+    codeWrap.className = "lesson-cm-wrap";
+    card.appendChild(header);
+    card.appendChild(codeWrap);
+    container.appendChild(card);
+
+    const isLight = document.body.classList.contains("light-mode");
+    const cmSnippet = CodeMirror(codeWrap, {
+    value: codeSnippet,
+    mode: "python",
+    theme: isLight ? "default" : "dracula",
+    readOnly: false, // <-- Now editable!
+    lineNumbers: true, // <-- Helpful for students debugging errors
+    indentUnit: 4,
+    tabSize: 4,
+    indentWithTabs: false,
+    autoCloseBrackets: true,
+    viewportMargin: Infinity,
+    extraKeys: {
+    "Tab": function(cm) {
+    if (cm.somethingSelected()) {
+    cm.indentSelection("add");
+    } else {
+    cm.replaceSelection(" ", "end", "+input");
+    }
+    },
+    "Shift-Tab": function(cm) {
+    cm.indentSelection("subtract");
+    },
+    "Ctrl-/": "toggleComment",
+    "Cmd-/": "toggleComment"
+    }
+    });
+    cmSnippet.getWrapperElement().style.fontSize = editorFontSize + "px";
+    cmSnippet.refresh();
+
+    // Run the CURRENT edited code, not the original snippet
+    runBtn.onclick = () => runCode(cmSnippet.getValue());
+
+    // Sync edits back into the .md file & trigger the unsaved changes dot
+    cmSnippet.on("change", (cm, change) => {
+    if (change.origin !== "setValue") {
+    updateSnippetInMarkdown(thisSnippetIndex, cm.getValue());
+    }
+    });
+
+    lastIndex = regex.lastIndex;
+    }
+
+    appendTextBlock(rawText.slice(lastIndex));
+    }
+
 
     function displayActiveFileInEditor() {
       if (!activeProject || !projects[activeProject]) return;
