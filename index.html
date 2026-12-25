@@ -7367,6 +7367,7 @@ js.updateTraceTable(json.dumps(_trace_items))
     // --- Silent Activity History (Paste Detection + 2-Minute Snapshots) ---
     const HISTORY_SNAPSHOT_MS = 2 * 60 * 1000; // 2 minutes
     const MAX_SNAPSHOTS = 60;                  // Cap at 60 snapshots to keep file small
+    const MAX_PASTES = 50; // Cap at 50 paste/large-insert events
     let activityHistory = { pastes: [], snapshots: [] };
     let lastSnapshotCode = {};
 
@@ -7423,6 +7424,9 @@ js.updateTraceTable(json.dumps(_trace_items))
           lines: lineCount,
           text: insertedText
         });
+        if (activityHistory.pastes.length > MAX_PASTES) {
+          activityHistory.pastes.shift();
+        }
       }
     });
 
