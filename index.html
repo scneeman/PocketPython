@@ -1010,9 +1010,9 @@
       <button id="step-btn" class="debug-btn" onclick="debugStep()" style="display: none;" title="Execute Current Line and Pause on Next (F10)">⏭ Step (F10)</button>
       <button id="continue-btn" class="debug-btn continue-btn" onclick="debugContinue()" style="display: none;" title="Resume Until Next Breakpoint (F8)">▶▶ Continue (F8)</button>
       <button id="stop-btn" class="stop-btn" onclick="stopCode()" style="display: none;">⏹ Stop</button>
-      <button class="secondary" id="save-state-btn" onclick="saveSelfHTML()">
+      <button class="secondary" id="save-state-btn" type="button" onclick="toggleBackupMenu(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="backup-dropdown">
         <span id="unsaved-dot" title="Unsaved changes" style="display: none; width: 9px; height: 9px; background: rgb(247, 12, 12); border-radius: 50%; margin-right: 6px; vertical-align: middle;"></span>
-        💾 Save IDE State (.html)
+        💾 Backup ▾
       </button>
     </div>
   </header>
@@ -1026,7 +1026,6 @@
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
           <button id="upload-menu-btn" type="button" class="icon-btn" onclick="toggleUploadMenu(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="upload-dropdown" title="Upload or Browse the Pocket">⬆ Upload ▾</button>
 
-          <button class="icon-btn full-tool-only" onclick="downloadAllProjectsAsZip()" title="Download All Projects as a Single ZIP">⬇ All (.zip)</button>
           <button class="icon-btn" onclick="toggleExplorer()" title="Hide Explorer (Ctrl+B)">◀</button>
           <input type="file" id="file-upload-input" accept="image/*,.csv,.txt,.py,.java,.json,.zip,.md,.lesson" multiple="" style="display: none;" onchange="handleFileUpload(event)">
         </div>
@@ -1199,8 +1198,9 @@
         You have had unsaved changes for <strong id="save-reminder-mins-text">8 minutes</strong>. Back up your projects or save your IDE state so you don't lose your progress!
       </p>
       <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 4px;">
-        <button onclick="backupFromReminder()">⬇ Backup All Projects</button>
-        <button onclick="saveFromReminder()" class="secondary">💾 Save IDE State</button>
+        <button onclick="saveFromReminder()" class="secondary">💾 Save IDE State (.html)</button>
+        <button onclick="backupFromReminder()">⬇ Backup (.zip)</button>
+        <button onclick="pocketBackupFromReminder()">📦 Backup (.pocket.json)</button>
         <button id="save-reminder-dismiss-btn" onclick="dismissSaveReminder()" class="theme-btn" title="Remind me again in 8 minutes">Cancel</button>
       </div>
     </div>
@@ -1212,6 +1212,14 @@
   <!-- @Teachers - you can edit this Google Link for your own drive -->
   <a class="upload-dropdown-item" role="menuitem" href="https://drive.google.com/drive/folders/1840zYKJdag7OrxG-XvKyH4TLvaBbe4eA?usp=drive_link" target="_blank" rel="noopener noreferrer" onclick="closeUploadMenu()">📁 Browse</a>
  </div>
+
+
+  <!-- Floating Backup Dropdown -->
+  <div id="backup-dropdown" class="upload-dropdown" role="menu" style="" hidden="">
+    <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleBackupChoice('html')">💾 IDE State (.html)</button>
+    <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleBackupChoice('zip')">⬇ All Projects (.zip)</button>
+    <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleBackupChoice('pocket')">📦 All Projects (.pocket.json)</button>
+  </div>
 
  <!-- JSON Bundle Detection Modal -->
  <div id="json-import-modal" class="json-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="json-import-title">
@@ -1255,7 +1263,7 @@
   <script id="embedded-projects" type="application/json">
 {
   "Readme": {
-    "README.md": "# You're Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Save IDE State (.html)** in the top right corner to save your entire workspace into a single portable HTML file.\n- Or switch to **Full Tools** to Download All projects (`.zip`).\n\n### Full Tools Mode\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
+    "README.md": "# You're Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Backup** in the top right corner to:\n--- Save the entire IDE state as **.html** (you will have a self contained IDE)\n--- Save all projects as **.zip** (you can import back in to an IDE)\n--- Save all projects as **.json** (you can import back in to an IDE)\n\n### Full Tools Mode\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
     "main.py": "print(\"Hello world!\")\n",
     "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n"
   },
@@ -1541,6 +1549,12 @@
     async function saveFromReminder() {
       document.getElementById("save-reminder-modal").style.display = "none";
       await saveSelfHTML();
+      if (hasUnsavedChanges) startSaveReminderTimer();
+    }
+
+    async function pocketBackupFromReminder() {
+      document.getElementById("save-reminder-modal").style.display = "none";
+      await downloadAllProjectsAsPocketJson();
       if (hasUnsavedChanges) startSaveReminderTimer();
     }
 
@@ -2636,6 +2650,95 @@
       safeTriggerDownload(await zip.generateAsync({ type: "blob" }), fn);
       setUnsavedChanges(false);
     }
+
+    async function downloadAllProjectsAsPocketJson() {
+      const names = Object.keys(projects);
+      if (!names.length) return;
+      if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
+        projects[activeProject][activeFile] = editor.getValue();
+      }
+
+      const d = new Date();
+      const def = `all_projects_${String(d.getFullYear()).slice(-2)}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}.pocket.json`;
+      let fn = await window.customInputAsync("Enter filename for .pocket.json backup:", def);
+      if (fn === null) return;
+      fn = fn.trim() || def;
+      if (!fn.toLowerCase().endsWith(".pocket.json")) {
+        fn = fn.replace(/\.json$/i, "") + ".pocket.json";
+      }
+
+      const jsonText = JSON.stringify(projects, null, 2);
+      safeTriggerDownload(new Blob([jsonText], { type: "application/json;charset=utf-8" }), fn);
+      setUnsavedChanges(false);
+    }
+
+    function closeBackupMenu() {
+      const btn = document.getElementById("save-state-btn");
+      const menu = document.getElementById("backup-dropdown");
+      if (menu) {
+        menu.hidden = true;
+        menu.style.visibility = "";
+      }
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    }
+
+    function toggleBackupMenu(event) {
+      event.stopPropagation();
+      closeUploadMenu();
+      const btn = document.getElementById("save-state-btn");
+      const menu = document.getElementById("backup-dropdown");
+      if (!btn || !menu) return;
+
+      if (!menu.hidden) {
+        closeBackupMenu();
+        return;
+      }
+
+      menu.style.visibility = "hidden";
+      menu.hidden = false;
+
+      const rect = btn.getBoundingClientRect();
+      const menuW = menu.offsetWidth;
+      const menuH = menu.offsetHeight;
+      const pad = 8;
+
+      let left = rect.right - menuW;
+      if (left < pad) left = Math.max(pad, rect.left);
+      let top = rect.bottom + 4;
+      if (top + menuH > window.innerHeight - pad) {
+        top = Math.max(pad, rect.top - menuH - 4);
+      }
+
+      menu.style.left = `${left}px`;
+      menu.style.top = `${top}px`;
+      menu.style.visibility = "";
+      btn.setAttribute("aria-expanded", "true");
+    }
+
+    async function handleBackupChoice(type) {
+      closeBackupMenu();
+      if (type === "html") await saveSelfHTML();
+      else if (type === "zip") await downloadAllProjectsAsZip();
+      else if (type === "pocket") await downloadAllProjectsAsPocketJson();
+    }
+
+    document.addEventListener("click", (e) => {
+      const menu = document.getElementById("backup-dropdown");
+      if (menu && !menu.hidden && !e.target.closest("#backup-dropdown") && !e.target.closest("#save-state-btn")) {
+        closeBackupMenu();
+      }
+    });
+    document.addEventListener("contextmenu", closeBackupMenu);
+    window.addEventListener("resize", closeBackupMenu);
+    document.addEventListener("keydown", (e) => {
+      const menu = document.getElementById("backup-dropdown");
+      if (e.key === "Escape" && menu && !menu.hidden) {
+        closeBackupMenu();
+        const btn = document.getElementById("save-state-btn");
+        if (btn) btn.focus();
+      }
+    });
+
 
     function downloadSingleFile(projName, fileName) {
       if (!projects[projName] || projects[projName][fileName] === undefined) return;
@@ -5318,6 +5421,14 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
         clonedUploadMenu.style.top = "";
         clonedUploadMenu.style.left = "";
       }
+
+      const clonedBackupMenu = docClone.querySelector("#backup-dropdown");
+      if (clonedBackupMenu) {
+        clonedBackupMenu.hidden = true;
+        clonedBackupMenu.style.top = "";
+        clonedBackupMenu.style.left = "";
+      }
+
       const clonedJsonModal = docClone.querySelector("#json-import-modal");
       if (clonedJsonModal) clonedJsonModal.style.display = "none";
       docClone.querySelector("#unsaved-dot").style.display = "none";
