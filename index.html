@@ -1,1209 +1,5 @@
 <!DOCTYPE html>
-<html lang="en"><head><base href="https://1753853567-atari-embeds.googleusercontent.com/embeds/e9f004d2045d8d685e0d30ff495060e5/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          if (window.__atariInitRender) {
-            window.__atariInitRender(false);
-            return;
-          }
-          var isLiquid = false;
-          var guardsInstalled = false;
-          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
-          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
-          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
-          var XLINK_NS = 'http://www.w3.org/1999/xlink';
-          var origPreventDefault = Event.prototype.preventDefault;
-          var origStopPropagation = Event.prototype.stopPropagation;
-          var origStopImmediatePropagation =
-              Event.prototype.stopImmediatePropagation;
-          var origAddEventListener = EventTarget.prototype.addEventListener;
-          var origRemoveEventListener =
-              EventTarget.prototype.removeEventListener;
-          var origWindowStop = window.stop ? window.stop.bind(window) : null;
-          var origElementRemove = Element.prototype.remove;
-          var origGetAttribute = Element.prototype.getAttribute;
-          var origGetAttributeNS = Element.prototype.getAttributeNS;
-          var origHasAttribute = Element.prototype.hasAttribute;
-          var origHasAttributeNS = Element.prototype.hasAttributeNS;
-          var origSetAttribute = Element.prototype.setAttribute;
-          var origSetAttributeNS = Element.prototype.setAttributeNS;
-          var origSetAttributeNode = Element.prototype.setAttributeNode;
-          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
-          var origRemoveAttribute = Element.prototype.removeAttribute;
-          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
-          var origComposedPath = Event.prototype.composedPath;
-          var origCreateElement = Document.prototype.createElement;
-          var origCreateElementNS = Document.prototype.createElementNS;
-          var validatingEvents =
-              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-          var activeDeferredListeners = null;
-          var inProgrammaticClick = 0;
-
-          function isLinkElement(el) {
-            var tag = el && el.tagName && el.tagName.toLowerCase();
-            return tag === 'a' || tag === 'area';
-          }
-
-          function hasLinkHref(link) {
-            return origHasAttribute.call(link, 'href') ||
-                origHasAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns the href of an HTML or SVG link, which may only have the
-          // legacy xlink:href attribute.
-          function getLinkHref(link) {
-            return origGetAttribute.call(link, 'href') ||
-                origGetAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          function removeLinkHref(link) {
-            origRemoveAttribute.call(link, 'href');
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns whether the link downloads a file that the app created,
-          // which doesn't send data to other sites.
-          function isLocalDownloadLink(link, href) {
-            return origHasAttribute.call(link, 'download') &&
-                LOCAL_DOWNLOAD_URL_RE.test(href);
-          }
-
-          function isRefreshValue(val) {
-            return String(val || '').trim().toLowerCase() === 'refresh';
-          }
-
-          function purgeMetaRefresh(root) {
-            if (!root || !root.querySelectorAll) return;
-            var metas = root.querySelectorAll('meta[http-equiv]');
-            for (var i = 0; i < metas.length; i++) {
-              if (isRefreshValue(
-                  origGetAttribute.call(metas[i], 'http-equiv'))) {
-                origElementRemove.call(metas[i]);
-              }
-            }
-            var frames = root.querySelectorAll('iframe, frame, object, embed');
-            for (var j = 0; j < frames.length; j++) {
-              origElementRemove.call(frames[j]);
-            }
-          }
-
-          function getParentOrHost(node) {
-            if (!node) return null;
-            if (node.parentElement) return node.parentElement;
-            var parent = node.parentNode;
-            return parent && parent.host ? parent.host : null;
-          }
-
-          function findLinkFromNode(startNode, requireHref) {
-            var el = startNode;
-            while (el && el !== document) {
-              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
-                return el;
-              }
-              el = getParentOrHost(el);
-            }
-            return null;
-          }
-
-          function findLinkFromEvent(e) {
-            if (origComposedPath) {
-              try {
-                var path = origComposedPath.call(e);
-                for (var i = 0; i < path.length; i++) {
-                  var node = path[i];
-                  if (isLinkElement(node) && hasLinkHref(node)) {
-                    return node;
-                  }
-                }
-              } catch (err) {}
-            }
-            return findLinkFromNode(e.target, true);
-          }
-
-          // Keeps the app from opening popups, navigating its frame, and
-          // adding meta refresh tags. document.open() keeps the window, its
-          // prototypes, and the document, so these are installed once per
-          // frame rather than on every render.
-          function installNavigationGuards() {
-            try {
-              Object.defineProperty(window, 'open', {
-                value: function() {
-                  return null;
-                },
-                writable: false,
-                configurable: false
-              });
-            } catch (err) {
-              window.open = function() {
-                return null;
-              };
-            }
-            if (window.navigation && window.navigation.addEventListener) {
-              origAddEventListener.call(
-                  window.navigation, 'navigate', function(e) {
-                    if (!e.cancelable || e.destination.sameDocument) return;
-                    if (e.downloadRequest !== null &&
-                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
-                      return;
-                    }
-                    origPreventDefault.call(e);
-                  }, true);
-            }
-            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentWindow');
-            if (iframeWinDesc && iframeWinDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentWindow', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentDocument');
-            if (iframeDocDesc && iframeDocDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentDocument', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            Document.prototype.createElement = function(tagName, options) {
-              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
-                return origCreateElement.call(this, 'div', options);
-              }
-              return origCreateElement.apply(this, arguments);
-            };
-            if (origCreateElementNS) {
-              Document.prototype.createElementNS = function(ns, qName, opts) {
-                var local = String(qName || '').split(':').pop();
-                if (FORBIDDEN_TAG_RE.test(local)) {
-                  return origCreateElement.call(this, 'div');
-                }
-                return origCreateElementNS.apply(this, arguments);
-              };
-            }
-            var origClick = HTMLElement.prototype.click;
-            HTMLElement.prototype.click = function() {
-              var link = findLinkFromNode(this, true);
-              if (link) {
-                var clickHref = (getLinkHref(link) || '').trim();
-                if (!clickHref.startsWith('#') &&
-                    !isLocalDownloadLink(link, clickHref)) {
-                  return;
-                }
-              }
-              inProgrammaticClick++;
-              try {
-                return origClick.apply(this, arguments);
-              } finally {
-                inProgrammaticClick--;
-              }
-            };
-            function isMetaRefreshAttr(el, name, value) {
-              return el && el.tagName &&
-                  el.tagName.toLowerCase() === 'meta' &&
-                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
-                  isRefreshValue(value);
-            }
-            function validateIfActiveLink(el) {
-              if (!activeDeferredListeners || !isLinkElement(el) ||
-                  !hasLinkHref(el)) {
-                return;
-              }
-              var curHref = (getLinkHref(el) || '').trim();
-              if (!curHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    activeDeferredListeners.event, el, curHref,
-                    activeDeferredListeners.programmatic);
-              }
-            }
-            Element.prototype.setAttribute = function(name, value) {
-              if (isMetaRefreshAttr(this, name, value)) {
-                origElementRemove.call(this);
-                return;
-              }
-              var res = origSetAttribute.apply(this, arguments);
-              if (String(name || '').toLowerCase() === 'href') {
-                validateIfActiveLink(this);
-              }
-              return res;
-            };
-            if (origSetAttributeNS) {
-              Element.prototype.setAttributeNS = function(ns, name, value) {
-                var local = String(name || '');
-                if (local.includes(':')) local = local.split(':').pop();
-                if (isMetaRefreshAttr(this, local, value)) {
-                  origElementRemove.call(this);
-                  return;
-                }
-                var res = origSetAttributeNS.apply(this, arguments);
-                if (local.toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNode) {
-              Element.prototype.setAttributeNode = function(attr) {
-                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNode.apply(this, arguments);
-                if (attr && String(attr.name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNodeNS) {
-              Element.prototype.setAttributeNodeNS = function(attr) {
-                var name = attr && (attr.localName || attr.name);
-                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNodeNS.apply(this, arguments);
-                if (String(name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            function wrapHrefSetter(ctor) {
-              if (!ctor || !ctor.prototype) return;
-              var hrefDesc = Object.getOwnPropertyDescriptor(
-                  ctor.prototype, 'href');
-              if (hrefDesc && hrefDesc.set) {
-                Object.defineProperty(ctor.prototype, 'href', {
-                  get: hrefDesc.get,
-                  set: function(value) {
-                    hrefDesc.set.call(this, value);
-                    validateIfActiveLink(this);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            if (typeof HTMLAnchorElement !== 'undefined') {
-              wrapHrefSetter(HTMLAnchorElement);
-            }
-            if (typeof HTMLAreaElement !== 'undefined') {
-              wrapHrefSetter(HTMLAreaElement);
-            }
-            if (typeof HTMLMetaElement !== 'undefined') {
-              var desc = Object.getOwnPropertyDescriptor(
-                  HTMLMetaElement.prototype, 'httpEquiv');
-              if (desc && desc.set) {
-                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
-                  get: desc.get,
-                  set: function(value) {
-                    if (isRefreshValue(value)) {
-                      origElementRemove.call(this);
-                      return;
-                    }
-                    desc.set.call(this, value);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            Event.prototype.stopPropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopPropagation.apply(this, arguments);
-            };
-            Event.prototype.stopImmediatePropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopImmediatePropagation.apply(this, arguments);
-            };
-            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
-                Event.prototype, 'cancelBubble');
-            if (cancelBubbleDesc && cancelBubbleDesc.set) {
-              Object.defineProperty(Event.prototype, 'cancelBubble', {
-                get: cancelBubbleDesc.get,
-                set: function(val) {
-                  if (val && validatingEvents && validatingEvents.has(this)) {
-                    return;
-                  }
-                  cancelBubbleDesc.set.call(this, val);
-                },
-                configurable: true,
-                enumerable: true
-              });
-            }
-            function wrapAddEventListener(origFn) {
-              return function(type, listener, options) {
-                var res = origFn.apply(this, arguments);
-                if (activeDeferredListeners &&
-                    type === activeDeferredListeners.type) {
-                  origRemoveEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                  origAddEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                }
-                return res;
-              };
-            }
-            var origWinAdd = window.addEventListener || origAddEventListener;
-            EventTarget.prototype.addEventListener =
-                wrapAddEventListener(origAddEventListener);
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Window.prototype.addEventListener =
-                    wrapAddEventListener(origWinAdd);
-              } catch (err) {}
-            }
-            try {
-              window.addEventListener = wrapAddEventListener(origWinAdd);
-            } catch (err) {}
-            function observeMutations(target) {
-              if (!target || typeof MutationObserver === 'undefined') return;
-              new MutationObserver(function(mutations) {
-                if (activeDeferredListeners) {
-                  for (var i = 0; i < mutations.length; i++) {
-                    var m = mutations[i];
-                    if (m.type === 'attributes' &&
-                        isLinkElement(m.target) &&
-                        hasLinkHref(m.target)) {
-                      var mHref = (getLinkHref(m.target) || '').trim();
-                      if (!mHref.startsWith('#')) {
-                        handleLiquidExternalLink(
-                            activeDeferredListeners.event, m.target, mHref,
-                            activeDeferredListeners.programmatic);
-                      }
-                    }
-                  }
-                }
-                purgeMetaRefresh(target);
-              }).observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['http-equiv', 'href']
-              });
-            }
-            observeMutations(document);
-            if (Element.prototype.attachShadow) {
-              var origAttachShadow = Element.prototype.attachShadow;
-              Element.prototype.attachShadow = function() {
-                var sr = origAttachShadow.apply(this, arguments);
-                observeMutations(sr);
-                return sr;
-              };
-            }
-          }
-
-          // Returns the URL of an absolute or protocol-relative href, or null.
-          function parseAbsoluteUrl(href) {
-            var candidate =
-                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
-            try {
-              return new URL(candidate);
-            } catch (err) {
-              return null;
-            }
-          }
-
-          // Opens the link in a new tab through the Google redirector, which
-          // warns users before they leave for another site.
-          function routeThroughRedirector(link, url) {
-            var redirectUrl = url.href;
-            if (url.origin !== 'https://www.google.com' ||
-                url.pathname !== '/url' ||
-                !url.searchParams.has('q')) {
-              redirectUrl = 'https://www.google.com/url?q=' +
-                  encodeURIComponent(url.href);
-            }
-            origSetAttribute.call(link, 'href', redirectUrl);
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-            origSetAttribute.call(link, 'target', '_blank');
-            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
-          }
-
-          // Lets Liquid App links open web pages only through the redirector,
-          // and blocks links with other protocols, such as javascript:.
-          // Context menu events rewrite or remove the link attribute so that
-          // "Open link in new tab" also goes through the redirector or is
-          // disabled.
-          function handleLiquidExternalLink(e, link, href, programmatic) {
-            if (isLocalDownloadLink(link, href)) return;
-            if (programmatic || inProgrammaticClick > 0) {
-              removeLinkHref(link);
-              origPreventDefault.call(e);
-              origStopPropagation.call(e);
-              return;
-            }
-            var url = parseAbsoluteUrl(href);
-            var protocol = url ? url.protocol : '';
-            if (protocol === 'http:' || protocol === 'https:') {
-              routeThroughRedirector(link, url);
-            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
-              if (e.type === 'contextmenu') {
-                removeLinkHref(link);
-              } else {
-                origPreventDefault.call(e);
-                origStopPropagation.call(e);
-              }
-            }
-          }
-
-          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
-            if (validatingEvents) {
-              validatingEvents.add(e);
-            }
-            var state = {
-              type: e.type,
-              fn: onBubble,
-              event: e,
-              programmatic: programmatic
-            };
-            activeDeferredListeners = state;
-            function checkTarget(ev) {
-              var targetLink = anchor || findLinkFromEvent(ev);
-              if (!targetLink || !hasLinkHref(targetLink)) return;
-              var latestHref = (getLinkHref(targetLink) || '').trim();
-              if (!latestHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    ev, targetLink, latestHref, programmatic);
-              }
-            }
-            Promise.resolve().then(function() {
-              checkTarget(e);
-              if (activeDeferredListeners === state) {
-                activeDeferredListeners = null;
-              }
-            });
-            function onBubble(ev) {
-              origRemoveEventListener.call(window, ev.type, onBubble, false);
-              checkTarget(ev);
-            }
-            origAddEventListener.call(window, e.type, onBubble, false);
-          }
-
-          function handleLinkClick(e) {
-            var programmatic = inProgrammaticClick > 0;
-            // Find the nearest ancestor link (handles nested icons, spans,
-            // svgs, and shadow DOM).
-            var anchor = findLinkFromEvent(e);
-            if (!anchor) {
-              if (isLiquid) {
-                validateLiquidLinkAfterBubble(e, null, programmatic);
-              }
-              return;
-            }
-
-            if (isLiquid) {
-              validateLiquidLinkAfterBubble(e, anchor, programmatic);
-            }
-            var href = (getLinkHref(anchor) || '').trim();
-            if (!href.startsWith('#')) {
-              if (isLiquid) {
-                handleLiquidExternalLink(e, anchor, href, programmatic);
-              }
-              return;
-            }
-            if (e.type === 'contextmenu') return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            origPreventDefault.call(e);
-            if (!isLiquid) {
-              origStopPropagation.call(e);
-            }
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }
-
-          function initRender(nextIsLiquid) {
-            isLiquid = isLiquid || !!nextIsLiquid;
-            if (isLiquid) {
-              if (!guardsInstalled) {
-                guardsInstalled = true;
-                installNavigationGuards();
-              } else {
-                try {
-                  window.addEventListener =
-                      EventTarget.prototype.addEventListener;
-                } catch (err) {}
-              }
-              // document.open() removes the window's listeners, so this is
-              // added on every render.
-              origAddEventListener.call(window, 'beforeunload', function(e) {
-                origPreventDefault.call(e);
-                if (origWindowStop) {
-                  origWindowStop();
-                }
-              }, true);
-              purgeMetaRefresh(document);
-            }
-            // Listen during capturing phase to preempt <base target="_blank">.
-            origAddEventListener.call(
-                document, 'click', handleLinkClick, true);
-            if (isLiquid) {
-              origAddEventListener.call(
-                  document, 'auxclick', handleLinkClick, true);
-              origAddEventListener.call(
-                  document, 'contextmenu', handleLinkClick, true);
-            }
-          }
-
-          try {
-            Object.defineProperty(window, '__atariInitRender', {
-              value: initRender,
-              writable: false,
-              configurable: false
-            });
-          } catch (err) {
-            window.__atariInitRender = initRender;
-          }
-          initRender(false);
-        })();
-      </script>
-    
-<base href="https://852159976-atari-embeds.googleusercontent.com/embeds/e9f004d2045d8d685e0d30ff495060e5/inner-frame-minified.html?jsh=m%3B%2F_%2Fscs%2Fabc-static%2F_%2Fjs%2Fk%3Dgapi.lb.en.smUXTMp7CeY.O%2Fd%3D1%2Frs%3DAHpOoo_-UMASGI-dbLvJPxfO6N46l3l46A%2Fm%3D__features__" target="_blank">
-      <script>
-        (function() {
-          if (window.__atariInitRender) {
-            window.__atariInitRender(false);
-            return;
-          }
-          var isLiquid = false;
-          var guardsInstalled = false;
-          var LOCAL_DOWNLOAD_URL_RE = /^(?:blob|data):/i;
-          var PROTOCOL_RELATIVE_RE = /^[\/\\]{2}/;
-          var FORBIDDEN_TAG_RE = /^(?:iframe|frame|object|embed)$/i;
-          var XLINK_NS = 'http://www.w3.org/1999/xlink';
-          var origPreventDefault = Event.prototype.preventDefault;
-          var origStopPropagation = Event.prototype.stopPropagation;
-          var origStopImmediatePropagation =
-              Event.prototype.stopImmediatePropagation;
-          var origAddEventListener = EventTarget.prototype.addEventListener;
-          var origRemoveEventListener =
-              EventTarget.prototype.removeEventListener;
-          var origWindowStop = window.stop ? window.stop.bind(window) : null;
-          var origElementRemove = Element.prototype.remove;
-          var origGetAttribute = Element.prototype.getAttribute;
-          var origGetAttributeNS = Element.prototype.getAttributeNS;
-          var origHasAttribute = Element.prototype.hasAttribute;
-          var origHasAttributeNS = Element.prototype.hasAttributeNS;
-          var origSetAttribute = Element.prototype.setAttribute;
-          var origSetAttributeNS = Element.prototype.setAttributeNS;
-          var origSetAttributeNode = Element.prototype.setAttributeNode;
-          var origSetAttributeNodeNS = Element.prototype.setAttributeNodeNS;
-          var origRemoveAttribute = Element.prototype.removeAttribute;
-          var origRemoveAttributeNS = Element.prototype.removeAttributeNS;
-          var origComposedPath = Event.prototype.composedPath;
-          var origCreateElement = Document.prototype.createElement;
-          var origCreateElementNS = Document.prototype.createElementNS;
-          var validatingEvents =
-              typeof WeakSet !== 'undefined' ? new WeakSet() : null;
-          var activeDeferredListeners = null;
-          var inProgrammaticClick = 0;
-
-          function isLinkElement(el) {
-            var tag = el && el.tagName && el.tagName.toLowerCase();
-            return tag === 'a' || tag === 'area';
-          }
-
-          function hasLinkHref(link) {
-            return origHasAttribute.call(link, 'href') ||
-                origHasAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns the href of an HTML or SVG link, which may only have the
-          // legacy xlink:href attribute.
-          function getLinkHref(link) {
-            return origGetAttribute.call(link, 'href') ||
-                origGetAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          function removeLinkHref(link) {
-            origRemoveAttribute.call(link, 'href');
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-          }
-
-          // Returns whether the link downloads a file that the app created,
-          // which doesn't send data to other sites.
-          function isLocalDownloadLink(link, href) {
-            return origHasAttribute.call(link, 'download') &&
-                LOCAL_DOWNLOAD_URL_RE.test(href);
-          }
-
-          function isRefreshValue(val) {
-            return String(val || '').trim().toLowerCase() === 'refresh';
-          }
-
-          function purgeMetaRefresh(root) {
-            if (!root || !root.querySelectorAll) return;
-            var metas = root.querySelectorAll('meta[http-equiv]');
-            for (var i = 0; i < metas.length; i++) {
-              if (isRefreshValue(
-                  origGetAttribute.call(metas[i], 'http-equiv'))) {
-                origElementRemove.call(metas[i]);
-              }
-            }
-            var frames = root.querySelectorAll('iframe, frame, object, embed');
-            for (var j = 0; j < frames.length; j++) {
-              origElementRemove.call(frames[j]);
-            }
-          }
-
-          function getParentOrHost(node) {
-            if (!node) return null;
-            if (node.parentElement) return node.parentElement;
-            var parent = node.parentNode;
-            return parent && parent.host ? parent.host : null;
-          }
-
-          function findLinkFromNode(startNode, requireHref) {
-            var el = startNode;
-            while (el && el !== document) {
-              if (isLinkElement(el) && (!requireHref || hasLinkHref(el))) {
-                return el;
-              }
-              el = getParentOrHost(el);
-            }
-            return null;
-          }
-
-          function findLinkFromEvent(e) {
-            if (origComposedPath) {
-              try {
-                var path = origComposedPath.call(e);
-                for (var i = 0; i < path.length; i++) {
-                  var node = path[i];
-                  if (isLinkElement(node) && hasLinkHref(node)) {
-                    return node;
-                  }
-                }
-              } catch (err) {}
-            }
-            return findLinkFromNode(e.target, true);
-          }
-
-          // Keeps the app from opening popups, navigating its frame, and
-          // adding meta refresh tags. document.open() keeps the window, its
-          // prototypes, and the document, so these are installed once per
-          // frame rather than on every render.
-          function installNavigationGuards() {
-            try {
-              Object.defineProperty(window, 'open', {
-                value: function() {
-                  return null;
-                },
-                writable: false,
-                configurable: false
-              });
-            } catch (err) {
-              window.open = function() {
-                return null;
-              };
-            }
-            if (window.navigation && window.navigation.addEventListener) {
-              origAddEventListener.call(
-                  window.navigation, 'navigate', function(e) {
-                    if (!e.cancelable || e.destination.sameDocument) return;
-                    if (e.downloadRequest !== null &&
-                        LOCAL_DOWNLOAD_URL_RE.test(e.destination.url)) {
-                      return;
-                    }
-                    origPreventDefault.call(e);
-                  }, true);
-            }
-            var iframeWinDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentWindow');
-            if (iframeWinDesc && iframeWinDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentWindow', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            var iframeDocDesc = typeof HTMLIFrameElement !== 'undefined' &&
-                Object.getOwnPropertyDescriptor(
-                    HTMLIFrameElement.prototype, 'contentDocument');
-            if (iframeDocDesc && iframeDocDesc.get) {
-              Object.defineProperty(
-                  HTMLIFrameElement.prototype, 'contentDocument', {
-                    get: function() {
-                      return null;
-                    },
-                    configurable: false,
-                    enumerable: true
-                  });
-            }
-            Document.prototype.createElement = function(tagName, options) {
-              if (FORBIDDEN_TAG_RE.test(String(tagName || ''))) {
-                return origCreateElement.call(this, 'div', options);
-              }
-              return origCreateElement.apply(this, arguments);
-            };
-            if (origCreateElementNS) {
-              Document.prototype.createElementNS = function(ns, qName, opts) {
-                var local = String(qName || '').split(':').pop();
-                if (FORBIDDEN_TAG_RE.test(local)) {
-                  return origCreateElement.call(this, 'div');
-                }
-                return origCreateElementNS.apply(this, arguments);
-              };
-            }
-            var origClick = HTMLElement.prototype.click;
-            HTMLElement.prototype.click = function() {
-              var link = findLinkFromNode(this, true);
-              if (link) {
-                var clickHref = (getLinkHref(link) || '').trim();
-                if (!clickHref.startsWith('#') &&
-                    !isLocalDownloadLink(link, clickHref)) {
-                  return;
-                }
-              }
-              inProgrammaticClick++;
-              try {
-                return origClick.apply(this, arguments);
-              } finally {
-                inProgrammaticClick--;
-              }
-            };
-            function isMetaRefreshAttr(el, name, value) {
-              return el && el.tagName &&
-                  el.tagName.toLowerCase() === 'meta' &&
-                  String(name || '').trim().toLowerCase() === 'http-equiv' &&
-                  isRefreshValue(value);
-            }
-            function validateIfActiveLink(el) {
-              if (!activeDeferredListeners || !isLinkElement(el) ||
-                  !hasLinkHref(el)) {
-                return;
-              }
-              var curHref = (getLinkHref(el) || '').trim();
-              if (!curHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    activeDeferredListeners.event, el, curHref,
-                    activeDeferredListeners.programmatic);
-              }
-            }
-            Element.prototype.setAttribute = function(name, value) {
-              if (isMetaRefreshAttr(this, name, value)) {
-                origElementRemove.call(this);
-                return;
-              }
-              var res = origSetAttribute.apply(this, arguments);
-              if (String(name || '').toLowerCase() === 'href') {
-                validateIfActiveLink(this);
-              }
-              return res;
-            };
-            if (origSetAttributeNS) {
-              Element.prototype.setAttributeNS = function(ns, name, value) {
-                var local = String(name || '');
-                if (local.includes(':')) local = local.split(':').pop();
-                if (isMetaRefreshAttr(this, local, value)) {
-                  origElementRemove.call(this);
-                  return;
-                }
-                var res = origSetAttributeNS.apply(this, arguments);
-                if (local.toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNode) {
-              Element.prototype.setAttributeNode = function(attr) {
-                if (attr && isMetaRefreshAttr(this, attr.name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNode.apply(this, arguments);
-                if (attr && String(attr.name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            if (origSetAttributeNodeNS) {
-              Element.prototype.setAttributeNodeNS = function(attr) {
-                var name = attr && (attr.localName || attr.name);
-                if (attr && isMetaRefreshAttr(this, name, attr.value)) {
-                  origElementRemove.call(this);
-                  return null;
-                }
-                var res = origSetAttributeNodeNS.apply(this, arguments);
-                if (String(name || '').toLowerCase() === 'href') {
-                  validateIfActiveLink(this);
-                }
-                return res;
-              };
-            }
-            function wrapHrefSetter(ctor) {
-              if (!ctor || !ctor.prototype) return;
-              var hrefDesc = Object.getOwnPropertyDescriptor(
-                  ctor.prototype, 'href');
-              if (hrefDesc && hrefDesc.set) {
-                Object.defineProperty(ctor.prototype, 'href', {
-                  get: hrefDesc.get,
-                  set: function(value) {
-                    hrefDesc.set.call(this, value);
-                    validateIfActiveLink(this);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            if (typeof HTMLAnchorElement !== 'undefined') {
-              wrapHrefSetter(HTMLAnchorElement);
-            }
-            if (typeof HTMLAreaElement !== 'undefined') {
-              wrapHrefSetter(HTMLAreaElement);
-            }
-            if (typeof HTMLMetaElement !== 'undefined') {
-              var desc = Object.getOwnPropertyDescriptor(
-                  HTMLMetaElement.prototype, 'httpEquiv');
-              if (desc && desc.set) {
-                Object.defineProperty(HTMLMetaElement.prototype, 'httpEquiv', {
-                  get: desc.get,
-                  set: function(value) {
-                    if (isRefreshValue(value)) {
-                      origElementRemove.call(this);
-                      return;
-                    }
-                    desc.set.call(this, value);
-                  },
-                  configurable: true,
-                  enumerable: true
-                });
-              }
-            }
-            Event.prototype.stopPropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopPropagation.apply(this, arguments);
-            };
-            Event.prototype.stopImmediatePropagation = function() {
-              if (validatingEvents && validatingEvents.has(this)) {
-                return;
-              }
-              return origStopImmediatePropagation.apply(this, arguments);
-            };
-            var cancelBubbleDesc = Object.getOwnPropertyDescriptor(
-                Event.prototype, 'cancelBubble');
-            if (cancelBubbleDesc && cancelBubbleDesc.set) {
-              Object.defineProperty(Event.prototype, 'cancelBubble', {
-                get: cancelBubbleDesc.get,
-                set: function(val) {
-                  if (val && validatingEvents && validatingEvents.has(this)) {
-                    return;
-                  }
-                  cancelBubbleDesc.set.call(this, val);
-                },
-                configurable: true,
-                enumerable: true
-              });
-            }
-            function wrapAddEventListener(origFn) {
-              return function(type, listener, options) {
-                var res = origFn.apply(this, arguments);
-                if (activeDeferredListeners &&
-                    type === activeDeferredListeners.type) {
-                  origRemoveEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                  origAddEventListener.call(
-                      window, activeDeferredListeners.type,
-                      activeDeferredListeners.fn, false);
-                }
-                return res;
-              };
-            }
-            var origWinAdd = window.addEventListener || origAddEventListener;
-            EventTarget.prototype.addEventListener =
-                wrapAddEventListener(origAddEventListener);
-            if (typeof Window !== 'undefined' && Window.prototype) {
-              try {
-                Window.prototype.addEventListener =
-                    wrapAddEventListener(origWinAdd);
-              } catch (err) {}
-            }
-            try {
-              window.addEventListener = wrapAddEventListener(origWinAdd);
-            } catch (err) {}
-            function observeMutations(target) {
-              if (!target || typeof MutationObserver === 'undefined') return;
-              new MutationObserver(function(mutations) {
-                if (activeDeferredListeners) {
-                  for (var i = 0; i < mutations.length; i++) {
-                    var m = mutations[i];
-                    if (m.type === 'attributes' &&
-                        isLinkElement(m.target) &&
-                        hasLinkHref(m.target)) {
-                      var mHref = (getLinkHref(m.target) || '').trim();
-                      if (!mHref.startsWith('#')) {
-                        handleLiquidExternalLink(
-                            activeDeferredListeners.event, m.target, mHref,
-                            activeDeferredListeners.programmatic);
-                      }
-                    }
-                  }
-                }
-                purgeMetaRefresh(target);
-              }).observe(target, {
-                childList: true,
-                subtree: true,
-                attributes: true,
-                attributeFilter: ['http-equiv', 'href']
-              });
-            }
-            observeMutations(document);
-            if (Element.prototype.attachShadow) {
-              var origAttachShadow = Element.prototype.attachShadow;
-              Element.prototype.attachShadow = function() {
-                var sr = origAttachShadow.apply(this, arguments);
-                observeMutations(sr);
-                return sr;
-              };
-            }
-          }
-
-          // Returns the URL of an absolute or protocol-relative href, or null.
-          function parseAbsoluteUrl(href) {
-            var candidate =
-                PROTOCOL_RELATIVE_RE.test(href) ? 'https:' + href : href;
-            try {
-              return new URL(candidate);
-            } catch (err) {
-              return null;
-            }
-          }
-
-          // Opens the link in a new tab through the Google redirector, which
-          // warns users before they leave for another site.
-          function routeThroughRedirector(link, url) {
-            var redirectUrl = url.href;
-            if (url.origin !== 'https://www.google.com' ||
-                url.pathname !== '/url' ||
-                !url.searchParams.has('q')) {
-              redirectUrl = 'https://www.google.com/url?q=' +
-                  encodeURIComponent(url.href);
-            }
-            origSetAttribute.call(link, 'href', redirectUrl);
-            origRemoveAttributeNS.call(link, XLINK_NS, 'href');
-            origSetAttribute.call(link, 'target', '_blank');
-            origSetAttribute.call(link, 'rel', 'noopener noreferrer');
-          }
-
-          // Lets Liquid App links open web pages only through the redirector,
-          // and blocks links with other protocols, such as javascript:.
-          // Context menu events rewrite or remove the link attribute so that
-          // "Open link in new tab" also goes through the redirector or is
-          // disabled.
-          function handleLiquidExternalLink(e, link, href, programmatic) {
-            if (isLocalDownloadLink(link, href)) return;
-            if (programmatic || inProgrammaticClick > 0) {
-              removeLinkHref(link);
-              origPreventDefault.call(e);
-              origStopPropagation.call(e);
-              return;
-            }
-            var url = parseAbsoluteUrl(href);
-            var protocol = url ? url.protocol : '';
-            if (protocol === 'http:' || protocol === 'https:') {
-              routeThroughRedirector(link, url);
-            } else if (protocol !== 'mailto:' && protocol !== 'tel:') {
-              if (e.type === 'contextmenu') {
-                removeLinkHref(link);
-              } else {
-                origPreventDefault.call(e);
-                origStopPropagation.call(e);
-              }
-            }
-          }
-
-          function validateLiquidLinkAfterBubble(e, anchor, programmatic) {
-            if (validatingEvents) {
-              validatingEvents.add(e);
-            }
-            var state = {
-              type: e.type,
-              fn: onBubble,
-              event: e,
-              programmatic: programmatic
-            };
-            activeDeferredListeners = state;
-            function checkTarget(ev) {
-              var targetLink = anchor || findLinkFromEvent(ev);
-              if (!targetLink || !hasLinkHref(targetLink)) return;
-              var latestHref = (getLinkHref(targetLink) || '').trim();
-              if (!latestHref.startsWith('#')) {
-                handleLiquidExternalLink(
-                    ev, targetLink, latestHref, programmatic);
-              }
-            }
-            Promise.resolve().then(function() {
-              checkTarget(e);
-              if (activeDeferredListeners === state) {
-                activeDeferredListeners = null;
-              }
-            });
-            function onBubble(ev) {
-              origRemoveEventListener.call(window, ev.type, onBubble, false);
-              checkTarget(ev);
-            }
-            origAddEventListener.call(window, e.type, onBubble, false);
-          }
-
-          function handleLinkClick(e) {
-            var programmatic = inProgrammaticClick > 0;
-            // Find the nearest ancestor link (handles nested icons, spans,
-            // svgs, and shadow DOM).
-            var anchor = findLinkFromEvent(e);
-            if (!anchor) {
-              if (isLiquid) {
-                validateLiquidLinkAfterBubble(e, null, programmatic);
-              }
-              return;
-            }
-
-            if (isLiquid) {
-              validateLiquidLinkAfterBubble(e, anchor, programmatic);
-            }
-            var href = (getLinkHref(anchor) || '').trim();
-            if (!href.startsWith('#')) {
-              if (isLiquid) {
-                handleLiquidExternalLink(e, anchor, href, programmatic);
-              }
-              return;
-            }
-            if (e.type === 'contextmenu') return;
-
-            // Prevent default <base target="_blank"> navigation to a new blank tab.
-            origPreventDefault.call(e);
-            if (!isLiquid) {
-              origStopPropagation.call(e);
-            }
-
-            // Handle empty anchor or top anchor.
-            if (href === '#' || href === '#top') {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-              return;
-            }
-
-            // Resolve target element by id, falling back to legacy name attribute.
-            var targetId = href.slice(1);
-            try {
-              targetId = decodeURIComponent(targetId);
-            } catch (err) {}
-
-            var targetEl = document.getElementById(targetId);
-            if (!targetEl) {
-              try {
-                var escaped = window.CSS && CSS.escape ? CSS.escape(targetId) : targetId.replace(/["\\]/g, '\\$&');
-                targetEl = document.querySelector('[name="' + escaped + '"]');
-              } catch (err) {}
-            }
-
-            // Smoothly scroll to the target within the embed and update URL hash history.
-            if (targetEl) {
-              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              if (window.history && window.history.pushState) {
-                window.history.pushState(null, '', href);
-              }
-            }
-          }
-
-          function initRender(nextIsLiquid) {
-            isLiquid = isLiquid || !!nextIsLiquid;
-            if (isLiquid) {
-              if (!guardsInstalled) {
-                guardsInstalled = true;
-                installNavigationGuards();
-              } else {
-                try {
-                  window.addEventListener =
-                      EventTarget.prototype.addEventListener;
-                } catch (err) {}
-              }
-              // document.open() removes the window's listeners, so this is
-              // added on every render.
-              origAddEventListener.call(window, 'beforeunload', function(e) {
-                origPreventDefault.call(e);
-                if (origWindowStop) {
-                  origWindowStop();
-                }
-              }, true);
-              purgeMetaRefresh(document);
-            }
-            // Listen during capturing phase to preempt <base target="_blank">.
-            origAddEventListener.call(
-                document, 'click', handleLinkClick, true);
-            if (isLiquid) {
-              origAddEventListener.call(
-                  document, 'auxclick', handleLinkClick, true);
-              origAddEventListener.call(
-                  document, 'contextmenu', handleLinkClick, true);
-            }
-          }
-
-          try {
-            Object.defineProperty(window, '__atariInitRender', {
-              value: initRender,
-              writable: false,
-              configurable: false
-            });
-          } catch (err) {
-            window.__atariInitRender = initRender;
-          }
-          initRender(false);
-        })();
-      </script>
-    
-
+<html lang="en"><head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Pocket IDE</title>
@@ -2066,7 +862,138 @@
     body.light-mode .history-tab-btn.active { background: #cfe2ff; color: #084298; }
     body.light-mode .paste-entry, body.light-mode .snapshot-item { background: #f8f9fa; border-color: #dee2e6; }
     body.light-mode .paste-entry pre, body.light-mode #snapshot-code-view { background: #f1f3f5; color: #212529; }
-  </style>
+    /* Floating Upload / Browse Dropdown */
+ .upload-dropdown {
+  position: fixed;
+  min-width: 150px;
+  background: #282a36;
+  border: 1px solid #6272a4;
+  border-radius: 6px;
+  padding: 4px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  z-index: 2500;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+ }
+ .upload-dropdown[hidden] { display: none; }
+ .upload-dropdown-item {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: #f8f8f2;
+  font: inherit;
+  font-size: 0.78rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+ }
+ .upload-dropdown-item:hover,
+ .upload-dropdown-item:focus-visible {
+  background: #44475a;
+  outline: none;
+ }
+ body.light-mode .upload-dropdown {
+  background: #ffffff;
+  border-color: #ced4da;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14);
+ }
+ body.light-mode .upload-dropdown-item { color: #212529; }
+ body.light-mode .upload-dropdown-item:hover,
+ body.light-mode .upload-dropdown-item:focus-visible { background: #e9ecef; }
+
+ /* JSON Import Confirmation Modal */
+ .json-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+ }
+ .json-modal-card {
+  background: #282a36;
+  color: #f8f8f2;
+  border: 1px solid #6272a4;
+  border-radius: 8px;
+  padding: 18px 20px;
+  max-width: 420px;
+  width: calc(100% - 32px);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+ }
+ .json-modal-card h3 {
+  margin: 0 0 8px;
+  font-size: 1rem;
+  color: #bd93f9;
+ }
+ .json-modal-card p {
+  margin: 0 0 10px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+ }
+ .json-modal-folder-list {
+  background: #1e1e2e;
+  border: 1px solid #44475a;
+  border-radius: 4px;
+  padding: 8px 10px;
+  margin-bottom: 14px;
+  font-family: monospace;
+  font-size: 0.8rem;
+  max-height: 120px;
+  overflow-y: auto;
+  word-break: break-word;
+ }
+ .json-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+ }
+ .json-modal-btn {
+  padding: 6px 12px;
+  border-radius: 4px;
+  border: 1px solid #6272a4;
+  background: #44475a;
+  color: #f8f8f2;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 600;
+ }
+ .json-modal-btn:hover { background: #6272a4; }
+ .json-modal-btn.primary {
+  background: #50fa7b;
+  color: #1e1e2e;
+  border-color: #50fa7b;
+ }
+ .json-modal-btn.primary:hover { filter: brightness(0.95); }
+
+ body.light-mode .json-modal-card {
+  background: #ffffff;
+  color: #212529;
+  border-color: #ced4da;
+ }
+ body.light-mode .json-modal-card h3 { color: #0d6efd; }
+ body.light-mode .json-modal-folder-list {
+  background: #f8f9fa;
+  border-color: #dee2e6;
+  color: #212529;
+ }
+ body.light-mode .json-modal-btn {
+  background: #e9ecef;
+  color: #212529;
+  border-color: #adb5bd;
+ }
+ body.light-mode .json-modal-btn.primary {
+  background: #0d6efd;
+  color: #ffffff;
+  border-color: #0d6efd;
+ }
+</style>
 </head>
 <body class="essentials-mode" onclick="hideContextMenu()">
 
@@ -2097,7 +1024,8 @@
         <div class="explorer-actions">
           <button class="icon-btn" onclick="createNewFolder()" title="Create New Folder / Package">+ Folder</button>
           <button class="icon-btn" onclick="createNewFile()" title="Create File in Active Folder">+ File</button>
-          <button class="icon-btn" onclick="triggerFileUpload()" title="Upload Image, CSV, TXT, PY, JAVA, JSON, MD, or Project ZIP">⬆ Upload</button>
+          <button id="upload-menu-btn" type="button" class="icon-btn" onclick="toggleUploadMenu(event)" aria-haspopup="menu" aria-expanded="false" aria-controls="upload-dropdown" title="Upload or Browse the Pocket">⬆ Upload ▾</button>
+
           <button class="icon-btn full-tool-only" onclick="downloadAllProjectsAsZip()" title="Download All Projects as a Single ZIP">⬇ All (.zip)</button>
           <button class="icon-btn" onclick="toggleExplorer()" title="Hide Explorer (Ctrl+B)">◀</button>
           <input type="file" id="file-upload-input" accept="image/*,.csv,.txt,.py,.java,.json,.zip,.md,.lesson" multiple="" style="display: none;" onchange="handleFileUpload(event)">
@@ -2112,7 +1040,7 @@
 
     <div class="resizer" id="resizer-1"></div>
 
-    <div id="context-menu" class="context-menu" style="top: 172px; left: 146px; display: none;">
+    <div id="context-menu" class="context-menu" style="top: 152px; left: 119px; display: none;">
       <div id="ctx-download" class="context-menu-item">⬇️ Download Project (.zip)</div>
       <div id="ctx-rename" class="context-menu-item">✏️ Rename</div>
       <div id="ctx-delete" class="context-menu-item danger">🗑️ Delete</div>
@@ -2277,6 +1205,25 @@
     </div>
   </div>
 
+  <!-- Floating Upload / Browse Dropdown -->
+ <div id="upload-dropdown" class="upload-dropdown" role="menu" style="left: 172.677px; top: 108.521px;" hidden="">
+  <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleUploadMenuPick()">⬆ Upload</button>
+  <a class="upload-dropdown-item" role="menuitem" href="https://drive.google.com/drive/folders/1840zYKJdag7OrxG-XvKyH4TLvaBbe4eA?usp=drive_link" target="_blank" rel="noopener noreferrer" onclick="closeUploadMenu()">📁 Browse</a>
+ </div>
+
+ <!-- JSON Bundle Detection Modal -->
+ <div id="json-import-modal" class="json-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="json-import-title">
+  <div class="json-modal-card">
+   <h3 id="json-import-title">Project bundle detected</h3>
+   <p id="json-import-message"></p>
+   <div id="json-import-folders" class="json-modal-folder-list"></div>
+   <div class="json-modal-actions">
+    <button type="button" id="json-import-as-project-btn" class="json-modal-btn primary">Import as Project(s)</button>
+    <button type="button" id="json-import-as-file-btn" class="json-modal-btn">Add as Data File</button>
+   </div>
+  </div>
+ </div>
+
   <!-- Activity History Modal (Hidden Teacher Tool: Ctrl+Shift+Alt+H) -->
   <div id="history-modal" style="display: none;">
     <div class="history-modal-box">
@@ -2418,6 +1365,47 @@
     let lessonEditMode = false;
     let hasUnsavedChanges = false;
     let javaStopRequested = false;
+
+    let fileViewStates = {};
+    let fileDocs = {};
+
+    function getViewKey(proj = activeProject, file = activeFile) {
+      return `${proj}/${file}`;
+    }
+
+    function getCodeMirrorMode(fileName) {
+      const lang = getFileLanguage(fileName);
+      if (lang === "python") return "python";
+      if (lang === "java") return "text/x-java";
+      if (lang === "markdown") return "markdown";
+      return "text/plain";
+    }
+
+    function saveCurrentViewState() {
+      if (!activeProject || !activeFile || !projects[activeProject] || projects[activeProject][activeFile] === undefined) {
+        return;
+      }
+      const key = getViewKey();
+      const prev = fileViewStates[key] || {};
+
+      if (isTextEditorActive()) {
+        const info = editor.getScrollInfo();
+        const cur = editor.getCursor();
+        fileViewStates[key] = {
+          ...prev,
+          scroll: { left: info.left, top: info.top },
+          cursor: { line: cur.line, ch: cur.ch }
+        };
+      } else if (isLessonFileName(activeFile) && !lessonEditMode) {
+        const lessonPane = document.getElementById("lesson-preview-pane");
+        if (lessonPane) {
+          fileViewStates[key] = {
+            ...prev,
+            lessonScrollTop: lessonPane.scrollTop
+          };
+        }
+      }
+    }
 
     let saveReminderEnabled = true;
     let saveReminderTimer = null;
@@ -2890,6 +1878,7 @@
       document.getElementById("mode-toggle-btn").textContent = essentials ? "🛠️ Full Tools" : "🎯 Essentials Mode";
       editor.setOption("gutters", essentials ? ["CodeMirror-linenumbers"] : ["CodeMirror-linenumbers", "breakpoints"]);
       if (essentials) {
+        saveCurrentViewState();
         projectBreakpoints = {};
         restoreBreakpointsInEditor();
         document.getElementById("trace-container").style.display = "none";
@@ -3068,21 +2057,22 @@
       if (titleH2) titleH2.textContent = appTitle;
       const badge = document.getElementById("lang-badge");
       if (lang === "python") {
-        editor.setOption("mode", "python");
+        if (isTextEditorActive()) editor.setOption("mode", "python");
         badge.textContent = "Python"; badge.style.display = "inline-block";
       } else if (lang === "java") {
-        editor.setOption("mode", "text/x-java");
+        if (isTextEditorActive()) editor.setOption("mode", "text/x-java");
         badge.textContent = "Java"; badge.style.display = "inline-block";
       } else if (lang === "markdown") {
-        editor.setOption("mode", "markdown");
+        if (isTextEditorActive()) editor.setOption("mode", "markdown");
         badge.textContent = "Lesson"; badge.style.display = "inline-block";
       } else {
-        editor.setOption("mode", "text/plain");
+        if (isTextEditorActive()) editor.setOption("mode", "text/plain");
         badge.style.display = "none";
       }
     }
 
     function toggleLessonEditMode() {
+      saveCurrentViewState();
       lessonEditMode = !lessonEditMode;
       document.getElementById("toggle-lesson-edit-btn").textContent = lessonEditMode ? "👁️ View Lesson" : "✏️ Edit Source";
       displayActiveFileInEditor();
@@ -3211,17 +2201,45 @@
         previewPane.style.display = "none";
         lessonPane.style.display = "flex";
         renderLessonContent(content);
+        const saved = fileViewStates[getViewKey()];
+        const targetScroll = (saved && saved.lessonScrollTop !== undefined) ? saved.lessonScrollTop : 0;
+        requestAnimationFrame(() => {
+          lessonPane.scrollTop = targetScroll;
+        });
       } else {
         lessonPane.style.display = "none";
         previewPane.style.display = "none";
         cmWrapper.style.display = "";
-        updateHeader();
         const normalized = isCodeFile(activeFile) ? normalizeIndentation(content) : content;
+        const normalizedLF = normalized.replace(/\r\n?/g, "\n");
         projects[activeProject][activeFile] = normalized;
-        editor.setValue(normalized);
-        editor.clearHistory();
+
+        const key = getViewKey();
+        let doc = fileDocs[key];
+        if (!doc) {
+          doc = new CodeMirror.Doc(normalizedLF, getCodeMirrorMode(activeFile));
+          fileDocs[key] = doc;
+        } else if (doc.getValue() !== normalizedLF) {
+          doc.setValue(normalizedLF);
+          doc.clearHistory();
+        }
+
+        if (editor.getDoc() !== doc) {
+          editor.swapDoc(doc);
+        }
+        updateHeader();
         restoreBreakpointsInEditor();
         editor.refresh();
+
+        const saved = fileViewStates[key];
+        if (saved && saved.cursor) {
+          editor.setCursor(saved.cursor, null, { scroll: false });
+        }
+        if (saved && saved.scroll) {
+          editor.scrollTo(saved.scroll.left, saved.scroll.top);
+        } else {
+          editor.scrollTo(0, 0);
+        }
       }
     }
 
@@ -3229,6 +2247,7 @@
       if (projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
         projects[activeProject][activeFile] = editor.getValue();
       }
+      saveCurrentViewState();
       activeProject = projectName;
       activeFile = fileName;
       lessonEditMode = false;
@@ -3278,79 +2297,292 @@
       input.click();
     }
 
-    async function handleFileUpload(event) {
-      const files = event.target.files;
-      if (!files || !files.length) return;
-      for (const file of Array.from(files)) {
-        const fileName = file.name;
-        if (fileName.toLowerCase().endsWith(".zip") && window.JSZip) {
-          try {
-            const zip = await JSZip.loadAsync(file);
-            const entries = Object.values(zip.files).filter(e => !e.dir);
-            const grouped = {};
-            let hasSub = false;
-            for (const entry of entries) {
-              const parts = entry.name.split("/").filter(Boolean);
-              if (!parts.length) continue;
-              const shortName = parts[parts.length - 1];
-              if (!shortName || shortName.startsWith(".") || parts.includes("__MACOSX")) continue;
-              if (parts.length >= 2) {
-                hasSub = true;
-                const fk = parts[0].replace(/[^a-zA-Z0-9_\-]/g, "_") || "Imported";
-                if (!grouped[fk]) grouped[fk] = {};
-                grouped[fk][shortName] = entry;
-              } else {
-                if (!grouped["__root__"]) grouped["__root__"] = {};
-                grouped["__root__"][shortName] = entry;
-              }
-            }
-            const readEntry = async (shortName, entry) => {
-              if (isImageFileName(shortName)) {
-                const b64 = await entry.async("base64");
-                const ext = shortName.toLowerCase().split(".").pop();
-                const mime = (ext === "jpg" || ext === "jpeg") ? "image/jpeg" : (ext === "gif" ? "image/gif" : (ext === "webp" ? "image/webp" : "image/png"));
-                return `data:${mime};base64,${b64}`;
-              }
-              return await entry.async("string");
-            };
-            let lastF = null, lastFile = null;
-            const targets = hasSub ? Object.entries(grouped) : [["__root__", grouped["__root__"] || {}]];
-            for (const [rawKey, fMap] of targets) {
-              let fName = rawKey === "__root__" ? (fileName.replace(/\.zip$/i, "").replace(/[^a-zA-Z0-9_\-]/g, "_") || "Imported") : rawKey;
-              let c = 2, base = fName;
-              while (projects[fName]) { fName = `${base}_${c++}`; }
-              const imp = {};
-              for (const [sn, ent] of Object.entries(fMap)) imp[sn] = await readEntry(sn, ent);
-              if (Object.keys(imp).length) {
-                projects[fName] = imp;
-                collapsedFolders[fName] = hasSub;
-                lastF = fName;
-                lastFile = imp["main.py"] ? "main.py" : (imp["Main.java"] ? "Main.java" : Object.keys(imp)[0]);
-              }
-            }
-            if (lastF && lastFile) {
-              collapsedFolders[lastF] = false;
-              switchFile(lastF, lastFile);
-              setUnsavedChanges(true);
-            }
-          } catch (err) { alert("Could not extract ZIP: " + err.message); }
-          continue;
-        }
-        if (!projects[activeProject]) { alert("Select or create a folder first."); return; }
-        await new Promise((resolve) => {
-          const reader = new FileReader();
-          reader.onload = (e) => {
-            projects[activeProject][fileName] = e.target.result;
-            collapsedFolders[activeProject] = false;
-            setUnsavedChanges(true);
-            switchFile(activeProject, fileName);
-            resolve();
-          };
-          if (isImageFileName(fileName)) reader.readAsDataURL(file);
-          else reader.readAsText(file);
-        });
-      }
+    // --- Floating Upload / Browse Dropdown ---
+ function closeUploadMenu() {
+  const btn = document.getElementById("upload-menu-btn");
+  const menu = document.getElementById("upload-dropdown");
+  if (menu) {
+   menu.hidden = true;
+   menu.style.visibility = "";
+  }
+  if (btn) btn.setAttribute("aria-expanded", "false");
+ }
+
+ function toggleUploadMenu(event) {
+  event.stopPropagation();
+  const btn = document.getElementById("upload-menu-btn");
+  const menu = document.getElementById("upload-dropdown");
+  if (!btn || !menu) return;
+
+  if (!menu.hidden) {
+   closeUploadMenu();
+   return;
+  }
+
+  menu.style.visibility = "hidden";
+  menu.hidden = false;
+
+  const rect = btn.getBoundingClientRect();
+  const menuW = menu.offsetWidth;
+  const menuH = menu.offsetHeight;
+  const pad = 8;
+
+  let left = rect.left;
+  if (left + menuW > window.innerWidth - pad) {
+   left = Math.max(pad, rect.right - menuW);
+  }
+  let top = rect.bottom + 4;
+  if (top + menuH > window.innerHeight - pad) {
+   top = Math.max(pad, rect.top - menuH - 4);
+  }
+
+  menu.style.left = `${Math.max(pad, left)}px`;
+  menu.style.top = `${top}px`;
+  menu.style.visibility = "";
+  btn.setAttribute("aria-expanded", "true");
+ }
+
+ function handleUploadMenuPick() {
+  closeUploadMenu();
+  triggerFileUpload();
+ }
+
+ document.addEventListener("click", (e) => {
+  const menu = document.getElementById("upload-dropdown");
+  if (menu && !menu.hidden && !e.target.closest("#upload-dropdown") && !e.target.closest("#upload-menu-btn")) {
+   closeUploadMenu();
+  }
+ });
+ document.addEventListener("contextmenu", closeUploadMenu);
+ window.addEventListener("resize", closeUploadMenu);
+ document.addEventListener("keydown", (e) => {
+  const menu = document.getElementById("upload-dropdown");
+  if (e.key === "Escape" && menu && !menu.hidden) {
+   closeUploadMenu();
+   const btn = document.getElementById("upload-menu-btn");
+   if (btn) btn.focus();
+  }
+ });
+
+ // --- JSON Project Bundle Detection & Import ---
+ const UNSAFE_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+ function parsePocketProjectBundle(rawText, strictFilenameCheck = true) {
+  let data;
+  try {
+   data = JSON.parse(rawText);
+  } catch {
+   return null;
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+
+  const folderNames = Object.keys(data);
+  if (folderNames.length === 0) return null;
+
+  for (const folderName of folderNames) {
+   if (!folderName.trim() || UNSAFE_KEYS.has(folderName)) return null;
+   const files = data[folderName];
+   if (!files || typeof files !== "object" || Array.isArray(files)) return null;
+
+   const fileNames = Object.keys(files);
+   if (fileNames.length === 0) return null;
+
+   for (const fileName of fileNames) {
+    if (!fileName.trim() || UNSAFE_KEYS.has(fileName)) return null;
+    if (typeof files[fileName] !== "string") return null;
+    if (strictFilenameCheck && !/\.[a-zA-Z0-9]+$/.test(fileName.trim())) {
+     return null;
     }
+   }
+  }
+  return data;
+ }
+
+ function getUniqueProjectName(rawName) {
+  const base = rawName.trim().replace(/[^a-zA-Z0-9_-]/g, "_").replace(/^_+|_+$/g, "") || "ImportedProject";
+  if (!projects[base]) return base;
+  let n = 2;
+  while (projects[`${base}_${n}`]) n++;
+  return `${base}_${n}`;
+ }
+
+ function importProjectBundle(bundle) {
+  const imported = [];
+  for (const [rawFolder, filesObj] of Object.entries(bundle)) {
+   const folderName = getUniqueProjectName(rawFolder);
+   const cleanFiles = {};
+   for (const [fn, content] of Object.entries(filesObj)) {
+    cleanFiles[fn.trim()] = content;
+   }
+   projects[folderName] = cleanFiles;
+   imported.push(folderName);
+  }
+  if (!imported.length) return;
+
+  imported.forEach((name, idx) => {
+   collapsedFolders[name] = idx < imported.length - 1;
+  });
+  const lastFolder = imported[imported.length - 1];
+  const fileList = Object.keys(projects[lastFolder]);
+  const startFile = fileList.includes("main.py")
+   ? "main.py"
+   : (fileList.includes("Main.java") ? "Main.java" : (fileList[0] || ""));
+
+  setUnsavedChanges(true);
+  if (startFile) {
+   switchFile(lastFolder, startFile);
+  } else {
+   activeProject = lastFolder;
+   activeFile = "";
+   renderSidebar();
+   updateHeader();
+   updateRunButtonState();
+  }
+ }
+
+ function promptJsonImportChoice(fileName, folderNames) {
+  return new Promise((resolve) => {
+   const modal = document.getElementById("json-import-modal");
+   const msg = document.getElementById("json-import-message");
+   const list = document.getElementById("json-import-folders");
+   const projBtn = document.getElementById("json-import-as-project-btn");
+   const fileBtn = document.getElementById("json-import-as-file-btn");
+
+   msg.textContent = `"${fileName}" matches the Pocket IDE project format. How would you like to handle it?`;
+   list.textContent = folderNames.join(", ");
+   modal.style.display = "flex";
+
+   const finish = (choice) => {
+    modal.style.display = "none";
+    projBtn.onclick = null;
+    fileBtn.onclick = null;
+    document.removeEventListener("keydown", onKey);
+    resolve(choice);
+   };
+   const onKey = (e) => {
+    if (e.key === "Escape") {
+     e.stopPropagation();
+     finish("cancel");
+    }
+   };
+
+   projBtn.onclick = () => finish("project");
+   fileBtn.onclick = () => finish("file");
+   document.addEventListener("keydown", onKey);
+   projBtn.focus();
+  });
+ }
+
+ async function handleFileUpload(event) {
+  const input = event.target;
+  const files = input.files ? Array.from(input.files) : [];
+  if (!files.length) return;
+  try {
+   for (const file of files) {
+    const fileName = file.name;
+    const lowerName = fileName.toLowerCase();
+
+    // Explicit .pocket.json -> auto-import immediately (no prompt)
+    if (lowerName.endsWith(".pocket.json")) {
+     const rawText = await file.text();
+     const bundle = parsePocketProjectBundle(rawText, false);
+     if (!bundle) {
+      alert(`Could not import "${fileName}" as a Pocket project bundle.`);
+      continue;
+     }
+     importProjectBundle(bundle);
+     continue;
+    }
+
+    // Plain .json -> smart-detect and ask if it looks like a project bundle
+    if (lowerName.endsWith(".json")) {
+     const rawText = await file.text();
+     const bundle = parsePocketProjectBundle(rawText, true);
+     if (bundle) {
+      const choice = await promptJsonImportChoice(fileName, Object.keys(bundle));
+      if (choice === "project") {
+       importProjectBundle(bundle);
+       continue;
+      }
+      if (choice === "cancel") {
+       continue;
+      }
+     }
+    }
+
+    if (lowerName.endsWith(".zip") && window.JSZip) {
+     try {
+      const zip = await JSZip.loadAsync(file);
+      const entries = Object.values(zip.files).filter(e => !e.dir);
+      const grouped = {};
+      let hasSub = false;
+      for (const entry of entries) {
+       const parts = entry.name.split("/").filter(Boolean);
+       if (!parts.length) continue;
+       const shortName = parts[parts.length - 1];
+       if (!shortName || shortName.startsWith(".") || parts.includes("__MACOSX")) continue;
+       if (parts.length >= 2) {
+        hasSub = true;
+        const fk = parts[0].replace(/[^a-zA-Z0-9_\-]/g, "_") || "Imported";
+        if (!grouped[fk]) grouped[fk] = {};
+        grouped[fk][shortName] = entry;
+       } else {
+        if (!grouped["__root__"]) grouped["__root__"] = {};
+        grouped["__root__"][shortName] = entry;
+       }
+      }
+      const readEntry = async (shortName, entry) => {
+       if (isImageFileName(shortName)) {
+        const b64 = await entry.async("base64");
+        const ext = shortName.toLowerCase().split(".").pop();
+        const mime = (ext === "jpg" || ext === "jpeg") ? "image/jpeg" : (ext === "gif" ? "image/gif" : (ext === "webp" ? "image/webp" : "image/png"));
+        return `data:${mime};base64,${b64}`;
+       }
+       return await entry.async("string");
+      };
+      let lastF = null, lastFile = null;
+      const targets = hasSub ? Object.entries(grouped) : [["__root__", grouped["__root__"] || {}]];
+      for (const [rawKey, fMap] of targets) {
+       let fName = rawKey === "__root__" ? (fileName.replace(/\.zip$/i, "").replace(/[^a-zA-Z0-9_\-]/g, "_") || "Imported") : rawKey;
+       let c = 2, base = fName;
+       while (projects[fName]) { fName = `${base}_${c++}`; }
+       const imp = {};
+       for (const [sn, ent] of Object.entries(fMap)) imp[sn] = await readEntry(sn, ent);
+       if (Object.keys(imp).length) {
+        projects[fName] = imp;
+        collapsedFolders[fName] = hasSub;
+        lastF = fName;
+        lastFile = imp["main.py"] ? "main.py" : (imp["Main.java"] ? "Main.java" : Object.keys(imp)[0]);
+       }
+      }
+      if (lastF && lastFile) {
+       collapsedFolders[lastF] = false;
+       switchFile(lastF, lastFile);
+       setUnsavedChanges(true);
+      }
+     } catch (err) { alert("Could not extract ZIP: " + err.message); }
+     continue;
+    }
+
+    if (!projects[activeProject]) { alert("Select or create a folder first."); return; }
+    await new Promise((resolve) => {
+     const reader = new FileReader();
+     reader.onload = (e) => {
+      projects[activeProject][fileName] = e.target.result;
+      collapsedFolders[activeProject] = false;
+      setUnsavedChanges(true);
+      switchFile(activeProject, fileName);
+      resolve();
+     };
+     if (isImageFileName(fileName)) reader.readAsDataURL(file);
+     else reader.readAsText(file);
+    });
+   }
+  } finally {
+   input.value = "";
+  }
+ }
+
 
     function safeTriggerDownload(blob, filename) {
       const url = URL.createObjectURL(blob);
@@ -3406,7 +2638,7 @@
       }
     }
 
-    function renameFolder(oldName) {
+function renameFolder(oldName) {
       const n = prompt("New folder name:", oldName);
       if (!n || !n.trim() || n === oldName) return;
       const clean = n.trim();
@@ -3415,6 +2647,17 @@
       for (const [k, v] of Object.entries(projects)) updated[k === oldName ? clean : k] = v;
       projects = updated;
       if (collapsedFolders[oldName] !== undefined) { collapsedFolders[clean] = collapsedFolders[oldName]; delete collapsedFolders[oldName]; }
+      const prefix = `${oldName}/`;
+      const updatedViews = {};
+      for (const [k, v] of Object.entries(fileViewStates)) {
+        updatedViews[k.startsWith(prefix) ? `${clean}/${k.slice(prefix.length)}` : k] = v;
+      }
+      fileViewStates = updatedViews;
+      const updatedDocs = {};
+      for (const [k, v] of Object.entries(fileDocs)) {
+        updatedDocs[k.startsWith(prefix) ? `${clean}/${k.slice(prefix.length)}` : k] = v;
+      }
+      fileDocs = updatedDocs;
       if (activeProject === oldName) activeProject = clean;
       setUnsavedChanges(true); renderSidebar(); updateHeader();
     }
@@ -3427,7 +2670,21 @@
       const updated = {};
       for (const [k, v] of Object.entries(projects[folder])) updated[k === oldName ? clean : k] = v;
       projects[folder] = updated;
-      if (activeProject === folder && activeFile === oldName) { activeFile = clean; displayActiveFileInEditor(); }
+      const oldKey = getViewKey(folder, oldName);
+      const newKey = getViewKey(folder, clean);
+      if (activeProject === folder && activeFile === oldName) saveCurrentViewState();
+      if (fileViewStates[oldKey]) {
+        fileViewStates[newKey] = fileViewStates[oldKey];
+        delete fileViewStates[oldKey];
+      }
+      if (fileDocs[oldKey]) {
+        fileDocs[newKey] = fileDocs[oldKey];
+        delete fileDocs[oldKey];
+      }
+      if (activeProject === folder && activeFile === oldName) {
+        activeFile = clean;
+        displayActiveFileInEditor();
+      }
       setUnsavedChanges(true); renderSidebar(); updateHeader(); updateRunButtonState();
     }
 
@@ -3435,19 +2692,29 @@
       if (!confirm(`Delete folder '${projName}' and all its files?`)) return;
       delete projects[projName];
       delete collapsedFolders[projName];
+      const prefix = `${projName}/`;
+      for (const k of Object.keys(fileViewStates)) {
+        if (k.startsWith(prefix)) delete fileViewStates[k];
+      }
+      for (const k of Object.keys(fileDocs)) {
+        if (k.startsWith(prefix)) delete fileDocs[k];
+      }
       const rem = Object.keys(projects);
       if (rem.length) { activeProject = rem[0]; activeFile = Object.keys(projects[activeProject])[0] || ""; displayActiveFileInEditor(); }
-      else { activeProject = ""; activeFile = ""; editor.setValue(""); }
+      else { activeProject = ""; activeFile = ""; editor.swapDoc(new CodeMirror.Doc("", "text/plain")); }
       setUnsavedChanges(true); renderSidebar(); updateHeader(); updateRunButtonState();
     }
 
     function deleteFile(projName, fileName) {
       if (!confirm(`Delete '${fileName}'?`)) return;
       delete projects[projName][fileName];
+      const key = getViewKey(projName, fileName);
+      delete fileViewStates[key];
+      delete fileDocs[key];
       if (projName === activeProject && fileName === activeFile) {
         const rem = Object.keys(projects[projName]);
         if (rem.length) { activeFile = rem[0]; displayActiveFileInEditor(); }
-        else { activeFile = ""; editor.setValue(""); }
+        else { activeFile = ""; editor.swapDoc(new CodeMirror.Doc("", "text/plain")); }
       }
       setUnsavedChanges(true); renderSidebar(); updateHeader(); updateRunButtonState();
     }
@@ -5875,6 +5142,10 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
       docClone.querySelector("#save-reminder-modal").style.display = "none";
       docClone.querySelector("#history-modal").style.display = "none";
       docClone.querySelector("#export-modal").style.display = "none";
+      const clonedUploadMenu = docClone.querySelector("#upload-dropdown");
+      if (clonedUploadMenu) clonedUploadMenu.hidden = true;
+      const clonedJsonModal = docClone.querySelector("#json-import-modal");
+      if (clonedJsonModal) clonedJsonModal.style.display = "none";
       docClone.querySelector("#unsaved-dot").style.display = "none";
       docClone.querySelector("#tab-visual-btn").style.display = "none";
       docClone.querySelector("#embedded-projects").textContent = "\n" + JSON.stringify(projectsToSave, null, 2).replace(/<\/script/gi, "<\\/script") + "\n";
@@ -6041,118 +5312,4 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
   </script>
 
 
-
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    
-      <script>
-        (function() {
-          // The root element's background fills the whole page. As in CSS,
-          // the body's background is used when the root element has none.
-          function getPageBackgroundColor() {
-            var docStyle = window.getComputedStyle(document.documentElement);
-            var color = docStyle.backgroundColor;
-            if ((color === 'rgba(0, 0, 0, 0)' || color === 'transparent') &&
-                docStyle.backgroundImage === 'none' && document.body) {
-              color = window.getComputedStyle(document.body).backgroundColor;
-            }
-            return color || '';
-          }
-
-          var lastReportedColor = '';
-          function reportBackgroundColor() {
-            try {
-              var color = getPageBackgroundColor();
-              if (color === lastReportedColor) return;
-              lastReportedColor = color;
-              window.parent.postMessage({
-                type: 'ATARI_CODE_EMBED_BACKGROUND_COLOR',
-                backgroundColor: color
-              }, '*');
-            } catch (e) {}
-          }
-
-          // The page background usually changes through an attribute on html
-          // or body (for example a theme class), a style sheet in head, or the
-          // system color scheme.
-          if (typeof MutationObserver !== 'undefined') {
-            var observer = new MutationObserver(reportBackgroundColor);
-            observer.observe(document.documentElement, {attributes: true});
-            if (document.body) {
-              observer.observe(document.body, {attributes: true});
-            }
-            if (document.head) {
-              observer.observe(document.head, {
-                attributes: true,
-                childList: true,
-                subtree: true,
-                characterData: true
-              });
-            }
-          }
-          var colorSchemeQuery =
-              window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-          if (colorSchemeQuery && colorSchemeQuery.addEventListener) {
-            colorSchemeQuery.addEventListener('change', reportBackgroundColor);
-          }
-          window.addEventListener('load', reportBackgroundColor);
-          window.addEventListener('transitionend', reportBackgroundColor);
-          window.addEventListener('animationend', reportBackgroundColor);
-          reportBackgroundColor();
-        })();
-      </script>
-    </body></html>
+</body></html>
