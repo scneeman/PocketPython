@@ -1040,7 +1040,7 @@
 
     <div class="resizer" id="resizer-1"></div>
 
-    <div id="context-menu" class="context-menu" style="top: 152px; left: 119px; display: none;">
+    <div id="context-menu" class="context-menu" style="display: none;">
       <div id="ctx-download" class="context-menu-item">⬇️ Download Project (.zip)</div>
       <div id="ctx-rename" class="context-menu-item">✏️ Rename</div>
       <div id="ctx-delete" class="context-menu-item danger">🗑️ Delete</div>
@@ -1049,7 +1049,7 @@
     <div class="editor-section" id="editor-pane">
       <div class="section-header">
         <div>
-          <span id="editor-header">Editor — Readme / README.md</span>
+          <span id="editor-header">Editor</span>
           <span id="lang-badge" class="lang-badge" style="display: inline-block;">Lesson</span>
         </div>
         <div class="font-controls">
@@ -1088,7 +1088,7 @@
       </div>
 
 
-      <div id="visual-output-pane">
+      <div id="visual-output-pane" style="display: none;">
         <div id="plot-container" style="display: none;">
           <div id="plot-topbar">
             <span id="plot-caption">Plot / Image Output</span>
@@ -1140,7 +1140,7 @@
       </div>
 
       <!-- Console Output -->
-      <div id="output">Ready. Click Run to see output.</div>
+      <div id="output" style="">Ready. Click Run to see output.</div>
 
       <!-- Variable Watcher -->
       <div id="trace-container" style="display: none;">
@@ -1193,20 +1193,21 @@
 
   <!-- Save Reminder Modal -->
   <div id="save-reminder-modal" style="display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); align-items: center; justify-content: center; z-index: 10001;">
-    <div style="background: #282a36; border: 1px solid #f1fa8c; padding: 20px; border-radius: 8px; width: min(380px, 90vw); display: flex; flex-direction: column; gap: 12px; text-align: center;">
+    <div style="background: #282a36; border: 1px solid #f1fa8c; padding: 20px; border-radius: 8px; width: min(460px, 92vw); display: flex; flex-direction: column; gap: 12px; text-align: center;">
       <h3 style="color: #f1fa8c; margin: 0; font-size: 1.05rem;">⏰ Unsaved Work Reminder</h3>
       <p style="font-size: 0.9rem; color: #f8f8f2; line-height: 1.45;">
-        You have had unsaved changes for <strong id="save-reminder-mins-text">8 minutes</strong>. Save your IDE state so you don't lose your progress!
+        You have had unsaved changes for <strong id="save-reminder-mins-text">8 minutes</strong>. Back up your projects or save your IDE state so you don't lose your progress!
       </p>
-      <div style="display: flex; gap: 8px; justify-content: center; margin-top: 4px;">
-        <button id="save-reminder-dismiss-btn" onclick="dismissSaveReminder()" class="theme-btn">Remind Me in 8 Min</button>
-        <button onclick="saveFromReminder()" class="secondary">💾 Save Now</button>
+      <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 4px;">
+        <button onclick="backupFromReminder()">⬇ Backup All Projects</button>
+        <button onclick="saveFromReminder()" class="secondary">💾 Save IDE State</button>
+        <button id="save-reminder-dismiss-btn" onclick="dismissSaveReminder()" class="theme-btn" title="Remind me again in 8 minutes">Cancel</button>
       </div>
     </div>
   </div>
 
   <!-- Floating Upload / Browse Dropdown -->
- <div id="upload-dropdown" class="upload-dropdown" role="menu" style="left: 172.677px; top: 108.521px;" hidden="">
+ <div id="upload-dropdown" class="upload-dropdown" role="menu" style="" hidden="">
   <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleUploadMenuPick()">⬆ Upload</button>
   <!-- @Teachers - you can edit this Google Link for your own drive -->
   <a class="upload-dropdown-item" role="menuitem" href="https://drive.google.com/drive/folders/1840zYKJdag7OrxG-XvKyH4TLvaBbe4eA?usp=drive_link" target="_blank" rel="noopener noreferrer" onclick="closeUploadMenu()">📁 Browse</a>
@@ -1269,7 +1270,7 @@
   },
   "PythonDemoPlatformer": {
     "lesson.md": "# OOP Platformer\n\nAs games grow larger, splitting code into separate files and **classes** makes everything easier to organize and reuse. In this project, `player.py` handles movement, gravity, and jumping, `platform.py` defines solid ledges, and `main.py` connects them inside the game loop.\n\nTry testing a simple `pygame.Rect` collision check:\n\n```python\nimport pygame\n\nplayer = pygame.Rect(100, 200, 30, 30)\nplatform = pygame.Rect(90, 220, 100, 15)\nprint(\"Is player touching platform?\", player.colliderect(platform))\n```",
-    "main.py": "'''\nAdditions:\nenemy class, enemy\n'''\n\nimport pygame\nfrom player import Player\nfrom platform import Platform \n\n\n# --- Main Game Setup ---\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\npygame.display.set_caption(\"OOP Platformer\")\n\nplayer1 = Player(50, 200)\n\nplatforms = [\n    Platform(0, 320, 500, 30),      # Ground floor\n    Platform(120, 240, 100, 15),    # Low ledge\n    Platform(280, 170, 100, 15),    # Middle ledge\n    Platform(100, 110, 100, 15)     # High ledge\n]\n\n\n# --- Game Loop (Input -> Update -> Draw) ---\nrunning = True\nwhile running:\n    # 1. Handle events\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n\n    keys = pygame.key.get_pressed()\n\n    # 2. Update objects\n    player1.move(keys, platforms)\n    \n    \n\n    # 3. Draw everything\n    screen.fill((240, 245, 255))\n    for plat in platforms:\n        plat.draw(screen)\n    player1.draw(screen)\n    \n\n    pygame.display.flip()\n    pygame.time.delay(16)\n\npygame.quit()",
+    "main.py": "import pygame\nfrom player import Player\nfrom platform import Platform \n\n\n# --- Main Game Setup ---\npygame.init()\nscreen = pygame.display.set_mode((500, 350))\npygame.display.set_caption(\"OOP Platformer\")\nclock = pygame.time.Clock()\n\nplayer1 = Player(50, 200)\n\nplatforms = [\n    Platform(0, 320, 500, 30),      # Ground floor\n    Platform(120, 240, 100, 15),    # Low ledge\n    Platform(280, 170, 100, 15),    # Middle ledge\n    Platform(100, 110, 100, 15)     # High ledge\n]\n\n\n# --- Game Loop (Input -> Update -> Draw) ---\nrunning = True\nwhile running:\n    # 1. Handle events\n    for event in pygame.event.get():\n        if event.type == pygame.QUIT:\n            running = False\n\n    keys = pygame.key.get_pressed()\n\n    # 2. Update objects\n    player1.move(keys, platforms)\n\n    # 3. Draw everything\n    screen.fill((240, 245, 255))\n    for plat in platforms:\n        plat.draw(screen)\n    player1.draw(screen)\n    \n    pygame.display.flip()\n    clock.tick(60)\n\npygame.quit()",
     "platform.py": "import pygame\n\nclass Platform:\n    def __init__(self, x, y, width, height):\n        self.x = x\n        self.y = y\n        self.width = width\n        self.height = height\n        self.rect = pygame.Rect(self.x, self.y, self.width, self.height)\n        self.color = (80, 160, 80)\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n\n\n",
     "player.py": "import pygame\n\n\nclass Player:\n    def __init__(self, x, y):\n        self.rect = pygame.Rect(x, y, 30, 30)\n        # we can access using self.rect\n        # for example: self.rect.x or self.rect.width\n        self.color = (50, 120, 220)\n        self.speed_x = 4\n        self.vy = 0\n        self.gravity = 0.5\n        self.jump_power = -10\n        self.on_ground = False\n\n    def move(self, keys, platforms):\n        # 1. Left and Right movement\n        if keys[pygame.K_LEFT]:\n            self.rect.x = self.rect.x - self.speed_x\n        if keys[pygame.K_RIGHT]:\n            self.rect.x = self.rect.x + self.speed_x\n\n        # Jump when Space is pressed and standing on a platform\n        if keys[pygame.K_SPACE] and self.on_ground:\n            self.vy = self.jump_power\n            self.on_ground = False\n\n        # Keep player inside left/right screen edges\n        if self.rect.x < 0:\n            self.rect.x = 0\n        if self.rect.x > 470:\n            self.rect.x = 470\n\n        # 2. Apply gravity and move vertically\n        self.vy = self.vy + self.gravity\n        self.rect.y = self.rect.y + int(self.vy)\n\n        # 3. Check platform collisions (landing on top)\n        self.on_ground = False\n        for plat in platforms:\n            if self.rect.colliderect(plat.rect) and self.vy >= 0:\n                if self.rect.bottom - self.vy <= plat.rect.top + 10:\n                    self.rect.bottom = plat.rect.top\n                    self.vy = 0\n                    self.on_ground = True\n\n    def draw(self, screen):\n        pygame.draw.rect(screen, self.color, self.rect)\n    \n\n    \n    \n    # DONE check if player collides with circular enemy\n    def check_hit_enemy(self, enemy):\n        top = False\n        other = False\n        if (self.rect.right > enemy.x-enemy.size) and (self.rect.left < enemy.x+enemy.size):\n            if (self.rect.bottom > enemy.y-enemy.size) and (self.rect.bottom < enemy.y):\n                top = True\n            # if bottom of player is below middle of enemy\n            elif (self.rect.bottom > enemy.y) and (self.rect.bottom < enemy.y+enemy.size):\n                other = True\n        return top, other"
   },
@@ -1497,7 +1498,7 @@
       const minsText = document.getElementById("save-reminder-mins-text");
       const dismissBtn = document.getElementById("save-reminder-dismiss-btn");
       if (minsText) minsText.textContent = `${saveReminderMinutes} minutes`;
-      if (dismissBtn) dismissBtn.textContent = `Remind Me in ${saveReminderMinutes} Min`;
+      if (dismissBtn) dismissBtn.title = `Remind me again in ${saveReminderMinutes} minutes`;
     }
 
   function promptSaveReminderTime() {
@@ -1531,9 +1532,16 @@
       startSaveReminderTimer();
     }
 
-    function saveFromReminder() {
+    async function backupFromReminder() {
       document.getElementById("save-reminder-modal").style.display = "none";
-      saveSelfHTML();
+      await downloadAllProjectsAsZip();
+      if (hasUnsavedChanges) startSaveReminderTimer();
+    }
+
+    async function saveFromReminder() {
+      document.getElementById("save-reminder-modal").style.display = "none";
+      await saveSelfHTML();
+      if (hasUnsavedChanges) startSaveReminderTimer();
     }
 
     function setUnsavedChanges(flag) {
@@ -2626,6 +2634,7 @@
       fn = (fn.trim() || def);
       if (!fn.toLowerCase().endsWith(".zip")) fn += ".zip";
       safeTriggerDownload(await zip.generateAsync({ type: "blob" }), fn);
+      setUnsavedChanges(false);
     }
 
     function downloadSingleFile(projName, fileName) {
@@ -3533,8 +3542,12 @@ class _PgClock:
         return total
     def get_fps(self): return self._fps
 time_mod.Clock = _PgClock
-time_mod.delay = lambda ms: js.pygameBridge.sleep(ms)
-time_mod.wait = lambda ms: js.pygameBridge.sleep(ms)
+async def _pg_sleep(ms):
+    start = js.pygameBridge.getTicks()
+    await js.pygameBridge.sleep(max(0, ms))
+    return int(js.pygameBridge.getTicks() - start)
+time_mod.delay = _pg_sleep
+time_mod.wait = _pg_sleep
 time_mod.get_ticks = lambda: int(js.pygameBridge.getTicks())
 
 font_mod = types.ModuleType("pygame.font")
@@ -3967,9 +3980,61 @@ class Entry(_TkWidget):
         else: i = int(idx); js.tkBridge.entrySet(self._id, s[:i] + str(text) + s[i:])
 class Text(_TkWidget):
     def __init__(self, master=None, **kw): super().__init__(master, "Text", **kw)
-    def get(self, idx1="1.0", idx2="end"): return js.tkBridge.entryGet(self._id)
-    def delete(self, idx1="1.0", idx2="end"): js.tkBridge.entrySet(self._id, "")
-    def insert(self, idx, text): js.tkBridge.entrySet(self._id, self.get() + str(text))
+    def _idx_to_pos(self, s, idx):
+        raw = str(idx).strip().lower()
+        delta = 0
+        if raw.endswith("c") and ("+" in raw or "-" in raw):
+            for sep in ("-", "+"):
+                if sep in raw:
+                    base, off = raw.rsplit(sep, 1)
+                    try:
+                        delta = (-1 if sep == "-" else 1) * int(off[:-1].strip())
+                        raw = base.strip()
+                    except ValueError:
+                        pass
+                    break
+        if raw in ("end", "insert"):
+            pos = len(s)
+        elif "." in raw:
+            parts = raw.split(".", 1)
+            try:
+                line_no = max(1, int(parts[0]))
+            except ValueError:
+                return len(s)
+            lines = s.split("\\n")
+            if line_no > len(lines):
+                pos = len(s)
+            else:
+                line_start = sum(len(ln) + 1 for ln in lines[:line_no - 1])
+                col_part = parts[1].strip()
+                if col_part == "end":
+                    pos = line_start + len(lines[line_no - 1])
+                else:
+                    try:
+                        col = max(0, int(col_part))
+                    except ValueError:
+                        col = 0
+                    pos = min(line_start + len(lines[line_no - 1]), line_start + col)
+        else:
+            pos = len(s)
+        return max(0, min(len(s), pos + delta))
+    def get(self, idx1="1.0", idx2="end"):
+        s = js.tkBridge.entryGet(self._id)
+        start = self._idx_to_pos(s, idx1)
+        end = self._idx_to_pos(s, idx2)
+        return s[start:end] if end >= start else ""
+    def delete(self, idx1="1.0", idx2=None):
+        s = js.tkBridge.entryGet(self._id)
+        start = self._idx_to_pos(s, idx1)
+        end = (start + 1) if idx2 is None else self._idx_to_pos(s, idx2)
+        if end < start:
+            return
+        js.tkBridge.entrySet(self._id, s[:start] + s[end:])
+    def insert(self, idx, text):
+        s = js.tkBridge.entryGet(self._id)
+        pos = self._idx_to_pos(s, idx)
+        js.tkBridge.entrySet(self._id, s[:pos] + str(text) + s[pos:])
+
 class Checkbutton(_TkWidget):
     def __init__(self, master=None, **kw): super().__init__(master, "Checkbutton", **kw)
 class Radiobutton(_TkWidget):
@@ -4067,7 +4132,7 @@ for _name, _mod in list(sys.modules.items()):
       if (needed.length) {
         setStatus(`Loading ${needed.join(", ")}...`, "loading");
         await pyodide.loadPackage(needed);
-      if (needed.includes("matplotlib")) {
+        if (needed.includes("matplotlib")) {
           await pyodide.runPythonAsync(`
 import matplotlib
 matplotlib.use("Agg")
@@ -4113,7 +4178,7 @@ for _lm in ${JSON.stringify(localModules)}:
     sys.modules.pop(_lm, None)
 
 async def _maybe_await(val):
-    if inspect.iscoroutine(val):
+    if inspect.isawaitable(val):
         val = await val
     if hasattr(val, "_async_init") and inspect.iscoroutine(val._async_init):
         await val._async_init
@@ -4249,7 +4314,8 @@ sys.meta_path = [f for f in sys.meta_path if getattr(f, "_is_pyide_finder", Fals
 sys.meta_path.insert(0, _PyIDEModuleFinder())
 
 code_str = ${JSON.stringify(normalizeIndentation(userCode))}
-parsed = ast.parse(code_str, filename="${activeFile}")
+_active_file = ${JSON.stringify(activeFile)}
+parsed = ast.parse(code_str, filename=_active_file)
 ret_loc = ast.Return(value=ast.Call(func=ast.Attribute(value=ast.Name(id='builtins',ctx=ast.Load()), attr='locals', ctx=ast.Load()), args=[], keywords=[]))
 fn = ast.AsyncFunctionDef(name="_user_async_main", args=ast.arguments(posonlyargs=[],args=[],vararg=None,kwonlyargs=[],kw_defaults=[],kwarg=None,defaults=[]), body=list(parsed.body)+[ret_loc], decorator_list=[], returns=None)
 has_bp = (not js.isEssentialsMode()) and (len(list(js.getActiveBreakpointSet())) > 0)
@@ -4259,7 +4325,7 @@ if has_bp: fn.body = tr._inst(fn.body[:-1]) + [fn.body[-1]]
 mod = ast.Module(body=[ast.Import(names=[ast.alias(name='builtins',asname=None)]), fn], type_ignores=[])
 ast.fix_missing_locations(mod)
 globs = {"__name__": "__main__"}
-exec(compile(mod, filename="${activeFile}", mode="exec"), globs)
+exec(compile(mod, filename=_active_file, mode="exec"), globs)
 try:
     _vars = await globs["_user_async_main"]() or {}
     js.updateTraceTable(_serialize_scope(_vars))
@@ -4329,6 +4395,66 @@ finally:
       }
       return null;
     }
+
+function replaceJavaEquals(src) {
+      const token = ".equals(";
+      let i = 0;
+      while (i < src.length) {
+        const idx = src.indexOf(token, i);
+        if (idx === -1) break;
+
+        // Walk backward over the receiver expression to check for a leading `!`
+        let pos = idx - 1;
+        let bangIdx = -1;
+        while (pos >= 0) {
+          const ch = src[pos];
+          if (ch === ")" || ch === "]") {
+            const openCh = ch === ")" ? "(" : "[";
+            let depth = 1;
+            pos--;
+            while (pos >= 0 && depth > 0) {
+              if (src[pos] === ch) depth++;
+              else if (src[pos] === openCh) depth--;
+              pos--;
+            }
+            continue;
+          }
+          if (/[a-zA-Z0-9_$.]/.test(ch)) {
+            pos--;
+            continue;
+          }
+          let ws = pos;
+          while (ws >= 0 && /\s/.test(src[ws])) ws--;
+          if (ws >= 0 && src[ws] === "!") bangIdx = ws;
+          break;
+        }
+
+        if (bangIdx !== -1) {
+          let depth = 1;
+          let closeIdx = -1;
+          for (let j = idx + token.length; j < src.length; j++) {
+            if (src[j] === "(") depth++;
+            else if (src[j] === ")") {
+              depth--;
+              if (depth === 0) { closeIdx = j; break; }
+            }
+          }
+          if (closeIdx !== -1) {
+            // Mutate right-to-left so earlier indices stay valid
+            src = src.slice(0, closeIdx + 1) + ")" + src.slice(closeIdx + 1);
+            src = src.slice(0, idx) + " === (" + src.slice(idx + token.length);
+            src = src.slice(0, bangIdx + 1) + "(" + src.slice(bangIdx + 1);
+            i = idx + 1 + " === (".length;
+            continue;
+          }
+        }
+
+        src = src.slice(0, idx) + " === (" + src.slice(idx + token.length);
+        i = idx + " === (".length;
+      }
+      return src;
+    }
+
 
 function transpileJavaToJS(javaCode, instrumentDebug = false) {
       // 1. Preserve string literals
@@ -4445,7 +4571,7 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
 
       // 9. String & Casting helpers
       code = code.replace(/\.length\(\)/g, ".length");
-      code = code.replace(/\.equals\(/g, " === (");
+      code = replaceJavaEquals(code);
       code = code.replace(/\.compareTo\(/g, ".localeCompare(");
       code = code.replace(/\.contains\(/g, ".includes(");
       code = code.replace(/\.intValue\(\)/g, "");
@@ -5127,13 +5253,50 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
       if (cm) cm.remove();
       docClone.querySelector("#sidebar-tree").innerHTML = "";
       docClone.querySelector("#code-editor").value = "";
-      docClone.querySelector("#output").textContent = "Ready. Click Run to see output.";
+
+
+      const clonedOutput = docClone.querySelector("#output");
+      if (clonedOutput) {
+        clonedOutput.textContent = "Ready. Click Run to see output.";
+        clonedOutput.style.display = "";
+      }
+      const clonedVisualPane = docClone.querySelector("#visual-output-pane");
+      if (clonedVisualPane) clonedVisualPane.style.display = "none";
+      const clonedVisualHint = docClone.querySelector("#visual-empty-hint");
+      if (clonedVisualHint) clonedVisualHint.style.display = "";
+      const clonedTabConsole = docClone.querySelector("#tab-console-btn");
+      if (clonedTabConsole) clonedTabConsole.classList.add("active");
+      const clonedTabVisual = docClone.querySelector("#tab-visual-btn");
+      if (clonedTabVisual) {
+        clonedTabVisual.classList.remove("active");
+        clonedTabVisual.style.display = "none";
+      }
+
+      // Reset inline resize styles & stale labels/dimensions
+      ["#editor-pane", "#output-pane"].forEach(sel => {
+        const pane = docClone.querySelector(sel);
+        if (pane) pane.removeAttribute("style");
+      });
+      const clonedEditorHeader = docClone.querySelector("#editor-header");
+      if (clonedEditorHeader) clonedEditorHeader.textContent = "Editor";
+      const clonedInputPrompt = docClone.querySelector("#input-modal-prompt");
+      if (clonedInputPrompt) clonedInputPrompt.textContent = "Input requested:";
+
       docClone.querySelector("#trace-tbody").innerHTML = "";
       docClone.querySelector("#trace-container").style.display = "none";
+      const clonedTraceCount = docClone.querySelector("#trace-count");
+      if (clonedTraceCount) clonedTraceCount.textContent = "0 variables";
       docClone.querySelector("#plot-container").style.display = "none";
       docClone.querySelector("#tk-container").style.display = "none";
       docClone.querySelector("#tk-root-mount").innerHTML = "";
       docClone.querySelector("#pygame-container").style.display = "none";
+      const clonedPgCaption = docClone.querySelector("#pygame-caption");
+      if (clonedPgCaption) clonedPgCaption.textContent = "Pygame Window";
+      const clonedPgCanvas = docClone.querySelector("#pygame-canvas");
+      if (clonedPgCanvas) {
+        clonedPgCanvas.setAttribute("width", "500");
+        clonedPgCanvas.setAttribute("height", "350");
+      }
       docClone.querySelector("#java-canvas-wrapper").style.display = "none";
       docClone.querySelector("#java-swing-wrapper").style.display = "none";
       docClone.querySelector("#java-swing-body").innerHTML = "";
@@ -5143,12 +5306,25 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
       docClone.querySelector("#save-reminder-modal").style.display = "none";
       docClone.querySelector("#history-modal").style.display = "none";
       docClone.querySelector("#export-modal").style.display = "none";
+      const clonedCtxMenu = docClone.querySelector("#context-menu");
+      if (clonedCtxMenu) {
+        clonedCtxMenu.style.display = "none";
+        clonedCtxMenu.style.top = "";
+        clonedCtxMenu.style.left = "";
+      }
       const clonedUploadMenu = docClone.querySelector("#upload-dropdown");
-      if (clonedUploadMenu) clonedUploadMenu.hidden = true;
+      if (clonedUploadMenu) {
+        clonedUploadMenu.hidden = true;
+        clonedUploadMenu.style.top = "";
+        clonedUploadMenu.style.left = "";
+      }
       const clonedJsonModal = docClone.querySelector("#json-import-modal");
       if (clonedJsonModal) clonedJsonModal.style.display = "none";
       docClone.querySelector("#unsaved-dot").style.display = "none";
-      docClone.querySelector("#tab-visual-btn").style.display = "none";
+
+
+
+
       docClone.querySelector("#embedded-projects").textContent = "\n" + JSON.stringify(projectsToSave, null, 2).replace(/<\/script/gi, "<\\/script") + "\n";
       docClone.querySelector("#ide-workspace-meta").textContent = encodeHistoryBase64(activityHistory);
       docClone.querySelector("#plot-img-wrap").innerHTML = "";
@@ -5309,6 +5485,7 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
     renderSidebar();
     updateHeader();
     updateRunButtonState();
+    switchOutputTab("console");
     initPyodide();
   </script>
 
