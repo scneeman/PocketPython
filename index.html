@@ -993,6 +993,66 @@
   color: #ffffff;
   border-color: #0d6efd;
  }
+
+
+  /* Parameter Hint / Signature Tooltip */
+  #param-hint-tooltip {
+    position: fixed;
+    z-index: 2600;
+    max-width: min(460px, 90vw);
+    background: #21222c;
+    color: #f8f8f2;
+    border: 1px solid #6272a4;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: 'Fira Code', monospace;
+    font-size: 12px;
+    line-height: 1.4;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    pointer-events: none;
+    display: none;
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  #param-hint-tooltip .ph-sig {
+    color: #8be9fd;
+    font-weight: bold;
+  }
+  #param-hint-tooltip .ph-param-active {
+    color: #ffb86c;
+    text-decoration: underline;
+  }
+  #param-hint-tooltip .ph-source {
+    color: #6272a4;
+    font-size: 10.5px;
+    margin-left: 8px;
+    font-weight: normal;
+  }
+  #param-hint-tooltip .ph-doc {
+    color: #f8f8f2;
+    opacity: 0.9;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 11.5px;
+    margin-top: 4px;
+    border-top: 1px solid #44475a;
+    padding-top: 4px;
+  }
+
+  body.light-mode #param-hint-tooltip {
+    background: #ffffff;
+    color: #212529;
+    border-color: #adb5bd;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.14);
+  }
+  body.light-mode #param-hint-tooltip .ph-sig { color: #0d6efd; }
+  body.light-mode #param-hint-tooltip .ph-param-active { color: #b45309; }
+  body.light-mode #param-hint-tooltip .ph-source { color: #6c757d; }
+  body.light-mode #param-hint-tooltip .ph-doc {
+    color: #495057;
+    border-top-color: #dee2e6;
+  }
+
+
 </style>
 </head>
 <body class="essentials-mode" onclick="hideContextMenu()">
@@ -1221,6 +1281,9 @@
     <button type="button" class="upload-dropdown-item" role="menuitem" onclick="handleBackupChoice('pocket')">📦 All Projects (.pocket.json)</button>
   </div>
 
+  <!-- Parameter Hint Tooltip -->
+  <div id="param-hint-tooltip" role="tooltip" aria-live="polite" style="display: none;"></div>
+
  <!-- JSON Bundle Detection Modal -->
  <div id="json-import-modal" class="json-modal-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="json-import-title">
   <div class="json-modal-card">
@@ -1263,7 +1326,7 @@
   <script id="embedded-projects" type="application/json">
 {
   "Readme": {
-    "README.md": "# You're Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Backup** in the top right corner to:\n--- Save the entire IDE state as **.html** (you will have a self contained IDE)\n--- Save all projects as **.zip** (you can import back in to an IDE)\n--- Save all projects as **.json** (you can import back in to an IDE)\n\n### Full Tools Mode\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
+    "README.md": "# Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Backup** in the top right corner to:\n--- Save the entire IDE state as **.html** (you will have a self contained IDE)\n--- Save all projects as **.zip** (you can import back in to an IDE)\n--- Save all projects as **.json** (you can import back in to an IDE)\n\n### Full Tools Mode\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
     "main.py": "print(\"Hello world!\")\n",
     "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n"
   },
@@ -1726,6 +1789,378 @@
         }
       }
     });
+
+
+
+    // =========================================================================
+    // PYTHON PARAMETER HINTS & DOCSTRING TOOLTIP
+    // =========================================================================
+    function parsePythonFunctions(sourceText, fileLabel) {
+      const defs = {};
+      const lines = sourceText.split(/\r?\n/);
+
+      for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^\s*(?:async\s+)?def\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*(?:->[^:]+)?:/);
+        if (!m) continue;
+
+        const name = m[1];
+        const rawParams = m[2].trim();
+        const params = rawParams
+          ? rawParams.split(",").map(p => p.trim()).filter(Boolean)
+          : [];
+
+        // Look ahead for a triple-quoted docstring on the next non-empty line
+        let doc = "";
+        let j = i + 1;
+        while (j < lines.length && lines[j].trim() === "") j++;
+        if (j < lines.length) {
+          const dm = lines[j].match(/^\s*("""|''')([\s\S]*)$/);
+          if (dm) {
+            const quote = dm[1];
+            const rest = dm[2];
+            const endIdx = rest.indexOf(quote);
+            if (endIdx !== -1) {
+              doc = rest.slice(0, endIdx).trim();
+            } else {
+              const docLines = [rest];
+              for (let k = j + 1; k < Math.min(lines.length, j + 12); k++) {
+                const closeAt = lines[k].indexOf(quote);
+                if (closeAt !== -1) {
+                  docLines.push(lines[k].slice(0, closeAt));
+                  break;
+                }
+                docLines.push(lines[k]);
+              }
+              doc = docLines.join("\n").trim();
+            }
+          }
+        }
+
+        defs[name] = { name, params, rawParams, doc, source: fileLabel };
+      }
+      return defs;
+    }
+
+    function getAllPythonFunctionDefs(currentCode) {
+      // Scan other .py files in the active project first, then let current file override
+      const combined = {};
+      const proj = projects[activeProject] || {};
+
+      for (const [fn, content] of Object.entries(proj)) {
+        if (fn === activeFile || !fn.toLowerCase().endsWith(".py")) continue;
+        Object.assign(combined, parsePythonFunctions(content, fn));
+      }
+
+      Object.assign(combined, parsePythonFunctions(currentCode, activeFile));
+      return combined;
+    }
+
+    const pyLibHintCache = {};
+
+    function resolvePythonAlias(expr, currentCode) {
+      const aliases = {};
+      const lines = currentCode.split(/\r?\n/);
+
+      for (const line of lines) {
+        // Matches: import foo as bar, baz as qux
+        const impMatch = line.match(/^\s*import\s+(.+)$/);
+        if (impMatch) {
+          impMatch[1].split(",").forEach(part => {
+            const m = part.trim().match(/^([\w.]+)(?:\s+as\s+(\w+))?$/);
+            if (m && m[2]) aliases[m[2]] = m[1];
+          });
+          continue;
+        }
+
+        // Matches: from foo.bar import a, b as c
+        const fromMatch = line.match(/^\s*from\s+([\w.]+)\s+import\s+(.+)$/);
+        if (fromMatch) {
+          const mod = fromMatch[1];
+          fromMatch[2].split(",").forEach(part => {
+            const m = part.trim().match(/^(\w+)(?:\s+as\s+(\w+))?$/);
+            if (m) {
+              const orig = m[1];
+              const local = m[2] || orig;
+              aliases[local] = `${mod}.${orig}`;
+            }
+          });
+        }
+      }
+
+      const parts = expr.split(".");
+      if (aliases[parts[0]]) {
+        return [aliases[parts[0]], ...parts.slice(1)].join(".");
+      }
+      return expr;
+    }
+
+
+    async function fetchPythonLibHint(expr) {
+      if (!isPyodideReady || !pyodide) return null;
+      if (pyLibHintCache[expr] !== undefined) return pyLibHintCache[expr];
+
+      try {
+        const code = `
+import inspect, importlib, json
+
+def _get_hint(expr):
+    parts = expr.split(".")
+    # Try resolving as an already-imported module or object
+    obj = None
+    try:
+        mod = importlib.import_module(parts[0])
+        obj = mod
+        for p in parts[1:]:
+            obj = getattr(obj, p)
+    except Exception:
+        # Fallback to builtins (e.g. range, len, print)
+        import builtins
+        obj = getattr(builtins, parts[0], None)
+        for p in parts[1:]:
+            obj = getattr(obj, p, None) if obj is not None else None
+
+    if obj is None or not callable(obj):
+        return None
+
+    try:
+        sig = str(inspect.signature(obj))
+    except Exception:
+        sig = "(...)"
+    doc = (inspect.getdoc(obj) or "").strip()
+    return json.dumps({
+        "name": parts[-1],
+        "rawParams": sig[1:-1] if sig.startswith("(") and sig.endswith(")") else sig,
+        "params": [p.strip() for p in sig[1:-1].split(",") if p.strip()] if sig.startswith("(") else [],
+        "doc": doc,
+        "source": ".".join(parts[:-1]) if len(parts) > 1 else "builtin"
+    })
+_get_hint(${JSON.stringify(expr)})
+`;
+        const res = await pyodide.runPythonAsync(code);
+        const parsed = res ? JSON.parse(res) : null;
+        pyLibHintCache[expr] = parsed;
+        return parsed;
+      } catch (e) {
+        pyLibHintCache[expr] = null;
+        return null;
+      }
+    }
+
+
+    const JAVA_BUILTIN_HINTS = {
+      "System.out.println": { name: "println", params: ["Object x"], doc: "Prints the value followed by a new line.", source: "java.io" },
+      "System.out.print": { name: "print", params: ["Object x"], doc: "Prints the value without a new line.", source: "java.io" },
+      "StdDraw.circle": { name: "circle", params: ["double x", "double y", "double radius"], doc: "Draws a circle centered at (x, y).", source: "StdDraw" },
+      "StdDraw.filledCircle": { name: "filledCircle", params: ["double x", "double y", "double radius"], doc: "Draws a filled circle centered at (x, y).", source: "StdDraw" },
+      "StdDraw.rectangle": { name: "rectangle", params: ["double x", "double y", "double halfWidth", "double halfHeight"], doc: "Draws a rectangle centered at (x, y).", source: "StdDraw" },
+      "StdDraw.line": { name: "line", params: ["double x0", "double y0", "double x1", "double y1"], doc: "Draws a line from (x0, y0) to (x1, y1).", source: "StdDraw" },
+      "StdDraw.text": { name: "text", params: ["double x", "double y", "String text"], doc: "Draws text centered at (x, y).", source: "StdDraw" },
+      "Math.pow": { name: "pow", params: ["double a", "double b"], doc: "Returns a raised to the power of b.", source: "java.lang.Math" },
+      "Math.sqrt": { name: "sqrt", params: ["double a"], doc: "Returns the positive square root of a.", source: "java.lang.Math" },
+      "Math.abs": { name: "abs", params: ["number a"], doc: "Returns the absolute value of a.", source: "java.lang.Math" }
+    };
+
+
+    function parseJavaMethods(sourceText, fileLabel) {
+      const defs = {};
+      const lines = sourceText.split(/\r?\n/);
+
+      const methodRe =
+        /^\s*(?:(?:public|private|protected|static|final|abstract|synchronized)\s+)*(?:[\w<>\[\]]+\s+)?([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\{?/;
+      const skipNames = new Set(["if", "for", "while", "switch", "catch", "else", "return", "new", "super", "this"]);
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        if (line.trim().startsWith("//") || line.trim().startsWith("*")) continue;
+
+        const m = line.match(methodRe);
+        if (!m) continue;
+
+        const name = m[1];
+        if (skipNames.has(name)) continue;
+
+        // Require either a return type or a capital-letter constructor name with an opening brace nearby
+        const trimmed = line.trim();
+        const isDecl =
+          trimmed.includes("{") ||
+          (i + 1 < lines.length && lines[i + 1].trim().startsWith("{"));
+        if (!isDecl) continue;
+
+        const rawParams = m[2].trim();
+        const params = rawParams
+          ? rawParams.split(",").map(p => p.trim()).filter(Boolean)
+          : [];
+
+        // Look backward for a Javadoc (/** ... */) or // comment directly above the method
+        let doc = "";
+        let j = i - 1;
+        while (j >= 0 && lines[j].trim() === "") j--;
+
+        if (j >= 0 && lines[j].trim().endsWith("*/")) {
+          const docLines = [];
+          for (let k = j; k >= Math.max(0, j - 15); k--) {
+            docLines.unshift(lines[k]);
+            if (lines[k].includes("/**") || lines[k].includes("/*")) break;
+          }
+          doc = docLines
+            .map(l => l.replace(/^\s*\/?\*+\/?\s?/, "").replace(/\*\/\s*$/, "").trim())
+            .filter(Boolean)
+            .join("\n");
+        } else if (j >= 0 && lines[j].trim().startsWith("//")) {
+          const docLines = [];
+          for (let k = j; k >= Math.max(0, j - 5); k--) {
+            if (!lines[k].trim().startsWith("//")) break;
+            docLines.unshift(lines[k].trim().replace(/^\/\/\s?/, ""));
+          }
+          doc = docLines.join("\n");
+        }
+
+        defs[name] = { name, params, rawParams, doc, source: fileLabel };
+      }
+      return defs;
+    }
+
+    function getAllJavaMethodDefs(currentCode) {
+      const combined = {};
+      const proj = projects[activeProject] || {};
+
+      for (const [fn, content] of Object.entries(proj)) {
+        if (fn === activeFile || !fn.toLowerCase().endsWith(".java")) continue;
+        Object.assign(combined, parseJavaMethods(content, fn));
+      }
+
+      Object.assign(combined, parseJavaMethods(currentCode, activeFile));
+      return combined;
+    }
+
+
+    function findEnclosingCall(cm) {
+      const cur = cm.getCursor();
+      const upToCursor = cm.getRange({ line: Math.max(0, cur.line - 5), ch: 0 }, cur);
+
+      let depth = 0;
+      let commaCount = 0;
+      let inStr = null;
+
+      for (let i = upToCursor.length - 1; i >= 0; i--) {
+        const ch = upToCursor[i];
+        const prev = upToCursor[i - 1];
+
+        if (inStr) {
+          if (ch === inStr && prev !== "\\") inStr = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          inStr = ch;
+          continue;
+        }
+        if (ch === ")") depth++;
+        else if (ch === "(") {
+          if (depth === 0) {
+            const before = upToCursor.slice(0, i);
+            // Ignore Python `def foo(` and Java method declarations
+            if (/\bdef\s+[a-zA-Z_]\w*\s*$/.test(before)) return null;
+            if (/\b(?:public|private|protected|static|final|void|int|double|boolean|char|long|float|String)\s+[a-zA-Z_]\w*\s*$/.test(before)) {
+              return null;
+            }
+            const callMatch = before.match(/([a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)*)\s*$/);
+            if (!callMatch) return null;
+            return { funcName: callMatch[1], argIndex: commaCount };
+          }
+          depth--;
+        } else if (ch === "," && depth === 0) {
+          commaCount++;
+        }
+      }
+      return null;
+    }
+
+    function hideParamHint() {
+      const tip = document.getElementById("param-hint-tooltip");
+      if (tip) tip.style.display = "none";
+    }
+
+    let paramHintReqId = 0;
+    async function updateParamHint() {
+      const reqId = ++paramHintReqId;
+      const tip = document.getElementById("param-hint-tooltip");
+      const lang = getFileLanguage(activeFile);
+      if (!tip || !isTextEditorActive() || (lang !== "python" && lang !== "java")) {
+        hideParamHint();
+        return;
+      }
+
+      const call = findEnclosingCall(editor);
+      if (!call) {
+        hideParamHint();
+        return;
+      }
+
+      const defs =
+        lang === "java"
+          ? getAllJavaMethodDefs(editor.getValue())
+          : getAllPythonFunctionDefs(editor.getValue());
+
+      let info = defs[call.funcName];
+      if (!info && call.funcName.includes(".")) {
+        const shortName = call.funcName.split(".").pop();
+        info = defs[shortName];
+      }
+
+      // Fallback to Java built-ins or live Python library introspection
+      if (!info && lang === "java") {
+        info = JAVA_BUILTIN_HINTS[call.funcName] || null;
+      } else if (!info && lang === "python") {
+          const resolvedExpr = resolvePythonAlias(call.funcName, editor.getValue());
+          info = await fetchPythonLibHint(resolvedExpr);
+          if (reqId !== paramHintReqId) return; // Discard stale response
+      }
+
+      if (!info) {
+        hideParamHint();
+        return;
+      }
+
+
+      // Highlight the active parameter based on comma count
+      const paramsHtml = info.params.length
+        ? info.params.map((p, idx) =>
+            idx === call.argIndex
+              ? `<span class="ph-param-active">${escapeHtml(p)}</span>`
+              : escapeHtml(p)
+          ).join(", ")
+        : "";
+
+      const sourceBadge = info.source !== activeFile
+        ? `<span class="ph-source">${escapeHtml(info.source)}</span>`
+        : "";
+
+      let html = `<div class="ph-sig">${escapeHtml(info.name)}(${paramsHtml})${sourceBadge}</div>`;
+      if (info.doc) {
+        const shortDoc = info.doc.length > 220 ? info.doc.slice(0, 217) + "..." : info.doc;
+        html += `<div class="ph-doc">${escapeHtml(shortDoc)}</div>`;
+      }
+
+      tip.innerHTML = html;
+      tip.style.display = "block";
+
+      // Position tooltip above the cursor (or below if near the top edge)
+      const coords = editor.cursorCoords(true, "window");
+      const tipH = tip.offsetHeight;
+      const tipW = tip.offsetWidth;
+      let left = Math.min(coords.left, window.innerWidth - tipW - 10);
+      left = Math.max(8, left);
+      let top = coords.top - tipH - 6;
+      if (top < 8) top = coords.bottom + 6;
+
+      tip.style.left = `${left}px`;
+      tip.style.top = `${top}px`;
+    }
+
+    editor.on("cursorActivity", updateParamHint);
+    editor.on("blur", hideParamHint);
+
+
 
     // =========================================================================
     // VISUAL BREAKPOINTS & STEP DEBUGGER (Python + Java)
@@ -5428,6 +5863,9 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
         clonedBackupMenu.style.top = "";
         clonedBackupMenu.style.left = "";
       }
+
+      const clonedParamTip = docClone.querySelector("#param-hint-tooltip");
+      if (clonedParamTip) clonedParamTip.style.display = "none";
 
       const clonedJsonModal = docClone.querySelector("#json-import-modal");
       if (clonedJsonModal) clonedJsonModal.style.display = "none";
