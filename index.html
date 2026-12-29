@@ -4981,10 +4981,11 @@ def _serialize_scope(d):
     return json.dumps(out)
 
 async def _debug_check(line_no, scope):
-    if js.pygameBridge.isStopped(): raise KeyboardInterrupt("Program stopped by user.")
-    if js.debugBridge.shouldPause(line_no):
-        await js.debugBridge.pauseAtLine(line_no, _serialize_scope(scope))
-        if js.pygameBridge.isStopped(): raise KeyboardInterrupt("Program stopped by user.")
+ if js.pygameBridge.isStopped(): raise KeyboardInterrupt("Program stopped by user.")
+ if js.debugBridge.shouldPause(line_no):
+  _merged = {**{k: v for k, v in globs.items() if k in _global_names}, **scope}
+  await js.debugBridge.pauseAtLine(line_no, _serialize_scope(_merged))
+  if js.pygameBridge.isStopped(): raise KeyboardInterrupt("Program stopped by user.")
 builtins._debug_check = _debug_check
 
 async def _loop_yield():
@@ -5098,8 +5099,10 @@ sys.meta_path.insert(0, _PyIDEModuleFinder())
 code_str = ${JSON.stringify(normalizeIndentation(userCode))}
 _active_file = ${JSON.stringify(activeFile)}
 parsed = ast.parse(code_str, filename=_active_file)
+_global_names = sorted({n for node in ast.walk(parsed) if isinstance(node, ast.Global) for n in node.names})
+_header = [ast.Global(names=_global_names)] if _global_names else []
 ret_loc = ast.Return(value=ast.Call(func=ast.Attribute(value=ast.Name(id='builtins',ctx=ast.Load()), attr='locals', ctx=ast.Load()), args=[], keywords=[]))
-fn = ast.AsyncFunctionDef(name="_user_async_main", args=ast.arguments(posonlyargs=[],args=[],vararg=None,kwonlyargs=[],kw_defaults=[],kwarg=None,defaults=[]), body=list(parsed.body)+[ret_loc], decorator_list=[], returns=None)
+fn = ast.AsyncFunctionDef(name="_user_async_main", args=ast.arguments(posonlyargs=[],args=[],vararg=None,kwonlyargs=[],kw_defaults=[],kwarg=None,defaults=[]), body=_header + list(parsed.body) + [ret_loc], decorator_list=[], returns=None)
 has_bp = (not js.isEssentialsMode()) and (len(list(js.getActiveBreakpointSet())) > 0)
 tr = InputAwaitTransformer(dbg=has_bp)
 fn = tr.visit(fn)
@@ -5110,7 +5113,8 @@ globs = {"__name__": "__main__"}
 exec(compile(mod, filename=_active_file, mode="exec"), globs)
 try:
     _vars = await globs["_user_async_main"]() or {}
-    js.updateTraceTable(_serialize_scope(_vars))
+    _merged = {**{k: v for k, v in globs.items() if k in _global_names}, **_vars}
+    js.updateTraceTable(_serialize_scope(_merged))
 finally:
     sys.meta_path = [f for f in sys.meta_path if getattr(f, "_is_pyide_finder", False) is not True]
     for _name, _mod in list(sys.modules.items()):
