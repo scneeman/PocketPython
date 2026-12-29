@@ -1165,11 +1165,11 @@
     <span class="pocket-title-text">Pocket IDE</span></h2>
       <span class="credit-text">Created by S. Neeman with Gemini ♊</span> 
     </div>
-    <span id="status" class="status" data-state="ready" style="color: rgb(80, 250, 123);">Python &amp; Java Ready</span>
+    <span id="status" class="status" data-state="loading" style="">Java Ready | Loading Python Runtime...</span>
     <div class="toolbar">
       <button id="mode-toggle-btn" class="theme-btn" onclick="toggleIdeMode()" title="Switch to Full Tools (Breakpoints, Replace, Variables, Copy/Clear)">🛠️ Full Tools</button>
       <button id="theme-toggle-btn" class="theme-btn" onclick="toggleTheme()" title="Switch Theme">☀️ Light Mode</button>
-      <button id="run-btn" onclick="runCode()" disabled="">▶ Run Code</button>
+      <button id="run-btn" onclick="runCode()" title="Run Code (Ctrl+Enter / Ctrl+Shift+Alt+R)">▶ Run Code</button>
       <button id="step-btn" class="debug-btn" onclick="debugStep()" style="display: none;" title="Execute Current Line and Pause on Next (F10)">⏭ Step (F10)</button>
       <button id="continue-btn" class="debug-btn continue-btn" onclick="debugContinue()" style="display: none;" title="Resume Until Next Breakpoint (F8)">▶▶ Continue (F8)</button>
       <button id="stop-btn" class="stop-btn" onclick="stopCode()" style="display: none;">⏹ Stop</button>
@@ -2731,6 +2731,9 @@ _get_hint(${JSON.stringify(expr)})
       
 
     function toggleLessonEditMode() {
+      if (lessonEditMode && projects[activeProject] && projects[activeProject][activeFile] !== undefined && isTextEditorActive()) {
+        projects[activeProject][activeFile] = editor.getValue();
+      }
       saveCurrentViewState();
       lessonEditMode = !lessonEditMode;
       document.getElementById("toggle-lesson-edit-btn").textContent = lessonEditMode ? "👁️ View Lesson" : "✏️ Edit Source";
@@ -6061,6 +6064,18 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
       const clonedInputPrompt = docClone.querySelector("#input-modal-prompt");
       if (clonedInputPrompt) clonedInputPrompt.textContent = "Input requested:";
 
+      const clonedStatus = docClone.querySelector("#status");
+      if (clonedStatus) {
+        clonedStatus.textContent = "Java Ready | Loading Python Runtime...";
+        clonedStatus.dataset.state = "loading";
+        clonedStatus.style.color = "";
+      }
+      const clonedRunBtn = docClone.querySelector("#run-btn");
+      if (clonedRunBtn) {
+        clonedRunBtn.disabled = false;
+        clonedRunBtn.textContent = "▶ Run Code";
+      }
+
       docClone.querySelector("#trace-tbody").innerHTML = "";
       docClone.querySelector("#trace-container").style.display = "none";
       const clonedTraceCount = docClone.querySelector("#trace-count");
@@ -6236,14 +6251,26 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
     }
 
     document.addEventListener("keydown", (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === "h") {
+      const mod = e.ctrlKey || e.metaKey;
+      const code = e.code; // Works reliably even when Option/Alt modifies e.key on macOS
+
+      if (mod && e.shiftKey && e.altKey && code === "KeyH") {
         e.preventDefault();
         const m = document.getElementById("history-modal");
         m.style.display === "flex" ? closeHistoryModal() : openHistoryModal();
-      } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.altKey && e.key.toLowerCase() === "t") {
+      } else if (mod && e.shiftKey && e.altKey && code === "KeyT") {
         e.preventDefault();
         promptSaveReminderTime();
-      } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "b") {
+      } else if (
+        (mod && e.shiftKey && e.altKey && code === "KeyR") ||
+        (mod && !e.shiftKey && !e.altKey && code === "Enter") // Optional: remove if you only want Ctrl+Shift+Alt+R
+      ) {
+        e.preventDefault();
+        const runBtn = document.getElementById("run-btn");
+        if (runBtn && !runBtn.disabled && !isCodeRunning) {
+          runCode();
+        }
+      } else if (mod && !e.shiftKey && !e.altKey && code === "KeyB") {
         e.preventDefault();
         toggleExplorer();
       } else if (e.key === "Escape") {
