@@ -1429,9 +1429,10 @@
   <script id="embedded-projects" type="application/json">
 {
   "Readme": {
-    "README.md": "- **Last update: Dec 29, 2026**\n\n# Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Backup** in the top right corner to:\n    - Save the entire IDE state as **.html** (you will have a self contained IDE including all of your projects)\n    - Save all projects as **.zip** (you can import back in to any IDE)\n    - Save all projects as **.json** (you can import back in to this IDE)\n\n## Some of the features\n- **Auto suggest** keywords.\n- **Parameter hints** for common (and user defined) functions and methods.\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n- Automatic **save reminder** timer, adjustable by typing `Shift+Ctrl+Alt+t`\n- If you're viewing this page on **Google Sites**, some of the features may not work because Google Sites blocks some types of popups. You can **Backup** the html and open that file to access all of the features.\n\n# Students\n- Feel free to **browse the collection** of materials (I'll continue to add more), or create your own projects!\n    - Click **Upload** in the top left, then **Browse**. From there you can download a collection, and then **Upload** here into the IDE.\n\n# Teachers\n- If you want to host your own copy of this IDE, you can **Backup** the html code (top right) and paste that into any LMS or website.\n\n## Updates / Bug Reports\n- I will (eventually) post an email address where you can send any bug reports, but I'm not ready for that :)\n- I will update this IDE as needed, and update all branches.\n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
+    "README.md": "- **Last update: Dec 30, 2026**\n\n# Welcome!\nPocket IDE is free, easy to use, works anywhere, and requires zero installs or IT requests.\n\n## Saving Your Work\n- Click **Backup** in the top right corner to:\n    - Save the entire IDE state as **.html** (you will have a self contained IDE including all of your projects)\n    - Save all projects as **.zip** (you can import back in to any IDE)\n    - Save all projects as **.json** (you can import back in to this IDE)\n\n## Some of the features\n- **Auto suggest** keywords.\n- **Parameter hints** for common (and user defined) functions and methods.\n- **Full Tools** mode includes visual breakpoints, step debugging (`F10` / `F8`), Variable Watcher, and Find & Replace (`Ctrl+H`). \n- Automatic **save reminder** timer, adjustable by typing `Shift+Ctrl+Alt+t`\n- If you're viewing this page on **Google Sites**, some of the features may not work because Google Sites blocks some types of popups. You can **Backup** the html and open that file to access all of the features.\n\n# Students\n- Feel free to **browse the collection** of materials (I'll continue to add more), or create your own projects!\n    - Click **Upload** in the top left, then **Browse**. From there you can download a collection, and then **Upload** here into the IDE.\n\n# Teachers\n- If you want to host your own copy of this IDE, you can **Backup** the html code (top right) and paste that into any LMS or website.\n\n## Updates / Bug Reports\n- I will (eventually) post an email address where you can send any bug reports, but I'm not ready for that :)\n- I will update this IDE as needed, and update all branches.\n\n### Try Running Both Languages\nEdit and run the interactive examples right below, or open `main.py` / `Main.java` in the Explorer.\n\n```python\nprint(\"Hello world!\")\n```\n\n```java\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n```\n\n## Supported Libraries\n- **Python:** Standard library, virtual File I/O, `requests` (`pyodide-http`), `matplotlib`, `numpy`, `pandas`, `PIL` (`pillow`), `sqlite3`, `pygame`, `turtle`, and `tkinter`.\n\n- **Java:** AP CSA core (`System.out`, `telemetry`, `Scanner`, `ArrayList`, `List`, `Arrays`, `Math`, `Integer`, `Double`), virtual File I/O (`File`, `FileWriter`, `PrintWriter`), `StdDraw`, `Color`, `Picture`/`Pixel`, `BufferedImage`, `ImageIO`, Swing-Lite (`JFrame`, `JPanel`, `FlowLayout`, `GridLayout`, `BorderLayout`, `JLabel`, `JButton`, `JTextField`, `JTextArea`, `JCheckBox`, `JOptionPane`), `WebAPI`, `URL`, `JSONObject`, and `JSONArray`.\n\n---\n*License: CC BY-NC-SA 4.0 — Created by S. Neeman with Gemini ♊*",
     "main.py": "print(\"Hello world!\")\n",
-    "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n"
+    "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n",
+    "change_log.md": "**Dec 30**\n- Default view opens to top folder\n- added changelog to readme\n\n**Dec 29**\n- Added favicon, tightened up header\n- run shortcut ctrl+enter\n- fixed global variable issue in python\n\n**Dec 28**\n- added support for ‘text’ blocks in .md files\n- Readme edits\n- Added logo\n\n**Dec 27**\n- bug fixes\n- auto-save allows download all projects or ide state\n- removed ‘download all’ button, all handled with ‘backup’\n- added hints & docstring display\n\n**Dec 26**\n- fixed some errors\n- all plot / graphic / gui windows no longer split the output pane (button for console or gui)\n- allow multiple plots\n- Updated readme\n- Timer shortcut switched back to ctrl-shift-alt-t\n- keep view state, undo/redo history per file\n- upload / browse the pocket\n- support zip or json\n- pocket.json is automatically interpreted as json project\n\n**Dec 25**\n- added limit to number of pastes in history\n- combined two\n- changed font sizes\n- different folder color\n- hideable explorer pane, ctrl-b\n- change timer shortcut to ctrl-alt-t\n\n\n**Dec 24**\n- allow edit .md files\n- bug with ‘replace’ - turn off for .md files\n- fixed .md file appearance in edit mode\n- added history, ctrl-shift-alt-h\n- adjustable timer, ctrl-shift-alt-t\n- obfuscate embedded-history script name\n- expanded .md files in 3.1 and 3.2\n\n**Dec 23**\n- warn about page reload, save work\n- ability to change font size in .md files\n- can upload zip into empty project\n- cleaned up other bugs\n- add copyright to first readme\n- allow download on Google Sites\n- red dot indicator\n- save timer\n\n**Dec 22**\n- .md support\n- download all projects\n- custom icons\n\n**Dec 21**\n- Do not download images, warning to user\n- Only auto suggest from current project and imports\n- Only auto suggest after 3 letters have been typed\n- drag to re-arrange files\n\n\n## This project was begun in Summer 2026, but changelog was not begun until December. \n"
   },
   "PythonDemoFileIO": {
     "lesson.md": "# File Input & Output (File I/O)\n\nFile I/O lets your Python programs read data from external files and save new information so it persists between runs. You use `open(filename, mode)` with `\"r\"` to read, `\"w\"` to overwrite, or `\"a\"` to append to the end of a file.\n\nTry reading `file.txt` directly from this lesson:\n\n```python\nwith open(\"file.txt\", \"r\") as f:\n    print(\"Contents of file.txt:\")\n    print(f.read())\n```",
@@ -3122,24 +3123,26 @@ _get_hint(${JSON.stringify(expr)})
   if (!imported.length) return;
 
   imported.forEach((name, idx) => {
-   collapsedFolders[name] = idx < imported.length - 1;
+    collapsedFolders[name] = idx > 0; // <-- only expand index 0 (the first folder)
   });
-  const lastFolder = imported[imported.length - 1];
-  const fileList = Object.keys(projects[lastFolder]);
+  const firstFolder = imported[0];
+  const fileList = Object.keys(projects[firstFolder]);
   const startFile = fileList.includes("main.py")
-   ? "main.py"
-   : (fileList.includes("Main.java") ? "Main.java" : (fileList[0] || ""));
+  ? "main.py"
+  : (fileList.includes("Main.java") ? "Main.java" : (fileList[0] || ""));
 
   setUnsavedChanges(true);
   if (startFile) {
-   switchFile(lastFolder, startFile);
+    switchFile(firstFolder, startFile);
   } else {
-   activeProject = lastFolder;
-   activeFile = "";
-   renderSidebar();
-   updateHeader();
-   updateRunButtonState();
+    activeProject = firstFolder;
+    activeFile = "";
+    renderSidebar();
+    updateHeader();
+    updateRunButtonState();
   }
+
+
  }
 
  function promptJsonImportChoice(fileName, folderNames) {
@@ -6290,12 +6293,13 @@ function transpileJavaToJS(javaCode, instrumentDebug = false) {
       Object.keys(projects).forEach(p => { collapsedFolders[p] = true; });
       const firstProj = Object.keys(projects)[0];
       if (firstProj) {
+        collapsedFolders[firstProj] = false; // <-- open the first folder on load
         activeProject = firstProj;
         activeFile = Object.keys(projects[firstProj])[0] || "";
-      }
+    }
     } catch (e) {
-      projects = { "Readme": { "main.py": "print('Hello world!')\n", "Main.java": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello world!\");\n    }\n}\n" } };
-      collapsedFolders["Readme"] = true;
+      projects = { "Readme": { "main.py": "print('Hello world!')\n", "Main.java": "public class Main {\n public static void main(String[] args) {\n System.out.println(\"Hello world!\");\n }\n}\n" } };
+      collapsedFolders["Readme"] = false; // <-- open Readme on fallback
       activeProject = "Readme";
       activeFile = "main.py";
     }
